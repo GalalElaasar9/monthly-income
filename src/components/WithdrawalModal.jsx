@@ -1,4 +1,4 @@
-import React, { useState, useEffect } from 'react';
+import React, { useState, useEffect, useRef } from 'react';
 import { X, ArrowDownRight, Save, DollarSign, Calendar, FileText, Tag, AlertCircle } from 'lucide-react';
 import ModalWrapper from './ModalWrapper';
 import { WITHDRAWAL_REASONS, parseNumberInput } from '../constants';
@@ -17,9 +17,11 @@ export default function WithdrawalModal({
   const [date, setDate] = useState(defaultDate || new Date().toISOString().split('T')[0]);
   const [notes, setNotes] = useState('');
   const [errors, setErrors] = useState({});
+  const submittingRef = useRef(false);
 
   useEffect(() => {
     if (!isOpen) return;
+    submittingRef.current = false;
 
     if (editingWithdrawal) {
       setAmount(editingWithdrawal.amount ? String(editingWithdrawal.amount) : '');
@@ -38,6 +40,7 @@ export default function WithdrawalModal({
 
   const handleSubmit = (e) => {
     e.preventDefault();
+    if (submittingRef.current) return;
     const newErrors = {};
 
     const parsedAmount = parseNumberInput(amount);
@@ -56,20 +59,22 @@ export default function WithdrawalModal({
       return;
     }
 
+    submittingRef.current = true;
+    const uniqueId =
+      editingWithdrawal
+        ? editingWithdrawal.id
+        : (typeof crypto !== 'undefined' && typeof crypto.randomUUID === 'function'
+            ? `wth-${crypto.randomUUID()}`
+            : `wth-${Date.now()}-${Math.random().toString(36).slice(2, 7)}`);
+
     onSaveWithdrawal({
-      id: editingWithdrawal ? editingWithdrawal.id : `wth-${Date.now()}`,
+      id: uniqueId,
       amount: parsedAmount,
       reason: reason.trim(),
       date,
       notes: notes.trim(),
     });
 
-    showToast(
-      editingWithdrawal
-        ? 'تم تعديل عملية السحب بنجاح'
-        : `تم تسجيل سحب مبلغ ${parsedAmount.toLocaleString('ar-EG')} ${currency.symbol} بنجاح`,
-      'info'
-    );
     onClose();
   };
 

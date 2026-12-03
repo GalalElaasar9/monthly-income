@@ -41,14 +41,20 @@ export default function FirebaseModal({
       return;
     }
 
+    const cleanEmail = email.trim().toLowerCase();
+    if (!cleanEmail) {
+      showToast('يرجى كتابة البريد الإلكتروني بشكل صحيح.', 'error');
+      return;
+    }
+
     try {
       if (authMode === 'login') {
-        const res = await signInWithEmailAndPassword(auth, email, password);
+        const res = await signInWithEmailAndPassword(auth, cleanEmail, password);
         setCloudUser(res.user);
         showToast('تم تسجيل الدخول السحابي بنجاح!', 'success');
         setTimeout(() => onClose(), 800);
       } else {
-        const res = await createUserWithEmailAndPassword(auth, email, password);
+        const res = await createUserWithEmailAndPassword(auth, cleanEmail, password);
         setCloudUser(res.user);
         showToast('تم إنشاء الحساب ومزامنته بالسحابة بنجاح!', 'success');
         setTimeout(() => onClose(), 800);
@@ -58,7 +64,10 @@ export default function FirebaseModal({
       let msg = 'تعذر الدخول، تأكد من صحة البريد وكلمة المرور';
       if (err.code === 'auth/email-already-in-use') msg = 'هذا البريد مسجل بالفعل، يمكنك تسجيل الدخول به.';
       if (err.code === 'auth/weak-password') msg = 'كلمة المرور يجب أن تكون 6 أحرف على الأقل.';
-      if (err.code === 'auth/invalid-credential') msg = 'البريد الإلكتروني أو كلمة المرور غير صحيحة.';
+      if (err.code === 'auth/invalid-credential' || err.code === 'auth/wrong-password' || err.code === 'auth/user-not-found') {
+        msg = 'البريد الإلكتروني أو كلمة المرور غير صحيحة.';
+      }
+      if (err.code === 'auth/invalid-email') msg = 'صيغة البريد الإلكتروني غير صحيحة.';
       showToast(msg, 'error');
     }
   };

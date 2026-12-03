@@ -50,8 +50,9 @@ export default function AuthModal({
     onClose();
   };
 
-  const isConnectedToCloud = !!cloudUser;
-  const userEmail = cloudUser?.email || currentUser?.email || 'حساب محلي';
+  const isLocalOnly = Boolean(currentUser?.isLocalOnly) || (currentUser?.email || '').toLowerCase().trim() === 'local@device.app';
+  const isConnectedToCloud = !!cloudUser || (!isLocalOnly && Boolean(currentUser?.email));
+  const userEmail = isLocalOnly ? 'حساب محلي (على هذا الجهاز فقط)' : (cloudUser?.email || currentUser?.email || 'حساب محلي');
   const displayName = currentUser?.name || cloudUser?.displayName || userEmail.split('@')[0];
 
   return (
@@ -97,9 +98,13 @@ export default function AuthModal({
                 {userEmail}
               </p>
               <div className="flex items-center gap-1.5 mt-1">
-                <span className="inline-flex items-center gap-1 text-[11px] font-bold text-emerald-700 dark:text-emerald-400 bg-emerald-100 dark:bg-emerald-950/80 px-2 py-0.5 rounded-md">
+                <span className={`inline-flex items-center gap-1 text-[11px] font-bold px-2 py-0.5 rounded-md ${
+                  isConnectedToCloud
+                    ? 'text-emerald-700 dark:text-emerald-400 bg-emerald-100 dark:bg-emerald-950/80'
+                    : 'text-amber-700 dark:text-amber-300 bg-amber-100 dark:bg-amber-950/60'
+                }`}>
                   <CheckCircle2 className="w-3 h-3" />
-                  متزامن لحظياً (Supabase Realtime ⚡)
+                  {isConnectedToCloud ? 'متزامن ومعزول لهذا الإيميل (Supabase ⚡)' : 'حساب محلي (بيانات على هذا الجهاز فقط)'}
                 </span>
               </div>
             </div>
@@ -232,7 +237,7 @@ export default function AuthModal({
         <div className="p-3.5 rounded-xl bg-slate-50 dark:bg-slate-800/40 border border-slate-200/80 dark:border-slate-700/60 text-xs text-slate-600 dark:text-slate-300 flex items-start gap-2.5">
           <ShieldCheck className="w-4 h-4 text-emerald-500 shrink-0 mt-0.5" />
           <span className="text-[11px] leading-relaxed">
-            بياناتك مشفرة ومحمية بقواعد أمان Firestore، ولا يمكن لأي شخص آخر الوصول إليها سوى صاحب هذا الحساب ({userEmail}).
+            بيانات هذا الحساب ({userEmail}) معزولة تماماً عن أي حساب أو بريد إلكتروني آخر، ولا يمكن لأي حساب آخر الاطلاع عليها أو مشاركتها.
           </span>
         </div>
 

@@ -153,14 +153,24 @@ export default function Navbar({
             {/* Cloud Auto-Sync Indicator & Button */}
             <button
               onClick={onOpenCloudSync}
-              className="flex items-center gap-2 px-3 py-2 sm:py-2.5 rounded-xl border text-xs font-bold transition-all duration-200 active:scale-95 shadow-sm bg-emerald-50 dark:bg-emerald-950/60 border-emerald-300 dark:border-emerald-700/80 text-emerald-800 dark:text-emerald-300 hover:bg-emerald-100 dark:hover:bg-emerald-900/40"
-              title="المزامنة الفورية مفعلة (Supabase Realtime) - تتزامن لحظياً بين الموبايل والكمبيوتر"
+              className={`flex items-center gap-2 px-3 py-2 sm:py-2.5 rounded-xl border text-xs font-bold transition-all duration-200 active:scale-95 shadow-sm ${
+                currentUser?.isLocalOnly
+                  ? 'bg-amber-50 dark:bg-amber-950/40 border-amber-300 dark:border-amber-700/80 text-amber-800 dark:text-amber-300 hover:bg-amber-100'
+                  : 'bg-emerald-50 dark:bg-emerald-950/60 border-emerald-300 dark:border-emerald-700/80 text-emerald-800 dark:text-emerald-300 hover:bg-emerald-100 dark:hover:bg-emerald-900/40'
+              }`}
+              title={
+                currentUser?.isLocalOnly
+                  ? 'أنت تستخدم حساباً محلياً على هذا الجهاز فقط — انقر لربط إيميلك والمزامنة'
+                  : 'المزامنة الفورية مفعلة ومعزولة لحسابك (Supabase Realtime)'
+              }
             >
-              <Cloud className={`w-4 h-4 ${isSyncing ? 'animate-bounce text-emerald-500' : 'text-emerald-600 dark:text-emerald-400'}`} />
+              <Cloud className={`w-4 h-4 ${isSyncing ? 'animate-bounce text-emerald-500' : currentUser?.isLocalOnly ? 'text-amber-600 dark:text-amber-400' : 'text-emerald-600 dark:text-emerald-400'}`} />
               <span className="hidden md:inline">
-                {isSyncing ? 'مزامنة فورية...' : 'متزامن لحظياً ⚡'}
+                {currentUser?.isLocalOnly
+                  ? 'حساب محلي'
+                  : (isSyncing ? 'مزامنة فورية...' : 'متزامن لحظياً ⚡')}
               </span>
-              <span className="w-2 h-2 rounded-full bg-emerald-500 ring-2 ring-emerald-500/30 animate-pulse" />
+              <span className={`w-2 h-2 rounded-full ${currentUser?.isLocalOnly ? 'bg-amber-500' : 'bg-emerald-500 ring-2 ring-emerald-500/30 animate-pulse'}`} />
             </button>
 
             {/* Calendar Icon Button & Popover */}

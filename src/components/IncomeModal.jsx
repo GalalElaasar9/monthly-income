@@ -1,4 +1,4 @@
-import React, { useState, useEffect } from 'react';
+import React, { useState, useEffect, useRef } from 'react';
 import {
   X,
   Plus,
@@ -45,6 +45,7 @@ export default function IncomeModal({
   const [client, setClient] = useState('');
   const [notes, setNotes] = useState('');
   const [errors, setErrors] = useState({});
+  const submittingRef = useRef(false);
 
   // Month label for auto-title
   const currentMonthName = (() => {
@@ -58,6 +59,7 @@ export default function IncomeModal({
 
   useEffect(() => {
     if (!isOpen) return;
+    submittingRef.current = false;
 
     if (editingIncome) {
       setSelectedJobId(editingIncome.jobId || (jobs[0] ? jobs[0].id : ''));
@@ -164,6 +166,7 @@ export default function IncomeModal({
 
   const handleSubmit = (e) => {
     e.preventDefault();
+    if (submittingRef.current) return;
     const newErrors = {};
 
     if (!title.trim()) {
@@ -182,10 +185,17 @@ export default function IncomeModal({
       return;
     }
 
+    submittingRef.current = true;
     const studentObj = students.find((s) => s.id === selectedStudentId);
+    const uniqueId =
+      editingIncome
+        ? editingIncome.id
+        : (typeof crypto !== 'undefined' && typeof crypto.randomUUID === 'function'
+            ? `inc-${crypto.randomUUID()}`
+            : `inc-${Date.now()}-${Math.random().toString(36).slice(2, 7)}`);
 
     onSave({
-      id: editingIncome ? editingIncome.id : `inc-${Date.now()}`,
+      id: uniqueId,
       jobId: selectedJobId || 'job-company',
       studentId: isStudentJob && selectedStudentId ? selectedStudentId : null,
       studentName: isStudentJob && studentObj ? studentObj.name : null,

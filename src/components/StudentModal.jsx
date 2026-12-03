@@ -1,4 +1,4 @@
-import React, { useState, useEffect } from 'react';
+import React, { useState, useEffect, useRef } from 'react';
 import { X, UserPlus, Save, GraduationCap, DollarSign, Phone, FileText, Check } from 'lucide-react';
 import ModalWrapper from './ModalWrapper';
 import { parseNumberInput, GRADE_DEFAULT_FEES } from '../constants';
@@ -16,9 +16,11 @@ export default function StudentModal({
   const [monthlyFee, setMonthlyFee] = useState('');
   const [phone, setPhone] = useState('');
   const [notes, setNotes] = useState('');
+  const submittingRef = useRef(false);
 
   useEffect(() => {
     if (!isOpen) return;
+    submittingRef.current = false;
     if (editingStudent) {
       setName(editingStudent.name || '');
       // Normalize grade to either اولى ثانوي or تانية ثانوي
@@ -52,6 +54,7 @@ export default function StudentModal({
 
   const handleSubmit = (e) => {
     e.preventDefault();
+    if (submittingRef.current) return;
     if (!name.trim()) {
       showToast('يرجى إدخال اسم الطالب', 'error');
       return;
@@ -62,8 +65,16 @@ export default function StudentModal({
       return;
     }
 
+    submittingRef.current = true;
+    const uniqueId =
+      editingStudent
+        ? editingStudent.id
+        : (typeof crypto !== 'undefined' && typeof crypto.randomUUID === 'function'
+            ? `std-${crypto.randomUUID()}`
+            : `std-${Date.now()}-${Math.random().toString(36).slice(2, 7)}`);
+
     onSaveStudent({
-      id: editingStudent ? editingStudent.id : `std-${Date.now()}`,
+      id: uniqueId,
       name: name.trim(),
       grade: grade.trim(),
       monthlyFee: fee,

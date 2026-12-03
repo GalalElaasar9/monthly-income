@@ -163,8 +163,10 @@ export default function StudentsManagerModal({
   };
 
   const handleRecordPaymentClick = (student) => {
-    onRecordStudentPayment(student);
-    showToast(`تم تسجيل سداد اشتراك الطالب "${student.name}" بمبلغ ${student.monthlyFee} ${currency.symbol}`, 'success');
+    const didRecord = onRecordStudentPayment(student);
+    if (didRecord !== false) {
+      showToast(`تم تسجيل سداد اشتراك الطالب "${student.name}" بمبلغ ${student.monthlyFee} ${currency.symbol}`, 'success');
+    }
   };
 
   return (

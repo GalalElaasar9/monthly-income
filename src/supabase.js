@@ -11,12 +11,23 @@ export const supabase = createClient(SUPABASE_URL, SUPABASE_ANON_KEY, {
   }
 });
 
-// Helper to fetch user data
+// Helper to normalize user ID (strictly requires an explicit, non-local identifier)
+export const normalizeUserId = (userId) => {
+  if (!userId || typeof userId !== 'string') return '';
+  const clean = userId.toLowerCase().trim();
+  if (!clean || clean === 'user@example.com' || clean === 'local@device.app') {
+    return '';
+  }
+  return clean;
+};
+
+// Helper to fetch user data strictly isolated to the given userId
 export const fetchUserDataFromSupabase = async (userId) => {
-  const targetId = (userId || 'galalelaaser101@gmail.com').toLowerCase().trim();
+  const targetId = normalizeUserId(userId);
+  if (!targetId) return null;
+
   try {
-    // 1. Try fetching with exact userId
-    let { data, error } = await supabase
+    const { data, error } = await supabase
       .from('user_data')
       .select('*')
       .eq('id', targetId)
@@ -24,24 +35,14 @@ export const fetchUserDataFromSupabase = async (userId) => {
 
     if (error) {
       console.warn('Supabase fetch error for id:', targetId, error);
+      return null;
     }
 
-    // 2. Fallback: if not found by targetId, check if any single user record exists in the table
-    if (!data) {
-      const { data: allRows, error: allErr } = await supabase
-        .from('user_data')
-        .select('*')
-        .limit(1);
-
-      if (!allErr && allRows && allRows.length > 0) {
-        data = allRows[0];
-      }
-    }
-
-    if (data) {
+    if (data && normalizeUserId(data.id) === targetId) {
       return {
         id: data.id,
         email: data.email,
+        updatedAt: data.updated_at || null,
         incomes: Array.isArray(data.incomes) ? data.incomes : [],
         students: Array.isArray(data.students) ? data.students : [],
         withdrawals: Array.isArray(data.withdrawals) ? data.withdrawals : [],
@@ -57,15 +58,18 @@ export const fetchUserDataFromSupabase = async (userId) => {
   }
 };
 
-// Helper to upsert user data
+// Helper to upsert user data strictly to the given userId
 export const syncUserDataToSupabase = async (userId, dataPayload, email = '') => {
-  const targetId = (userId || 'galalelaaser101@gmail.com').toLowerCase().trim();
+  const targetId = normalizeUserId(userId);
+  if (!targetId) return false;
+
   try {
+    const cleanEmail = normalizeUserId(email) || targetId;
     const updateObj = {
       id: targetId,
+      email: cleanEmail,
       updated_at: new Date().toISOString()
     };
-    if (email) updateObj.email = email;
     if (dataPayload.incomes !== undefined) updateObj.incomes = dataPayload.incomes;
     if (dataPayload.students !== undefined) updateObj.students = dataPayload.students;
     if (dataPayload.withdrawals !== undefined) updateObj.withdrawals = dataPayload.withdrawals;
@@ -88,31 +92,36 @@ export const syncUserDataToSupabase = async (userId, dataPayload, email = '') =>
   }
 };
 
-// Real-time subscription to listen for instant changes across devices via WebSockets
+// Real-time subscription strictly filtered to the active user's row
 export const subscribeToSupabaseUserData = (userId, onDataUpdate) => {
+  const targetId = normalizeUserId(userId);
+  if (!targetId) return () => {};
+
   const channel = supabase
-    .channel('realtime_user_data_sync')
+    .channel(`realtime_user_data_${targetId}`)
     .on(
       'postgres_changes',
       {
         event: '*',
         schema: 'public',
-        table: 'user_data'
+        table: 'user_data',
+        filter: `id=eq.${targetId}`
       },
       (payload) => {
-        if (payload.new) {
-          const row = payload.new;
-          onDataUpdate({
-            id: row.id,
-            email: row.email,
-            incomes: Array.isArray(row.incomes) ? row.incomes : [],
-            students: Array.isArray(row.students) ? row.students : [],
-            withdrawals: Array.isArray(row.withdrawals) ? row.withdrawals : [],
-            jobs: Array.isArray(row.jobs) && row.jobs.length > 0 ? row.jobs : null,
-            monthlyGoal: row.monthly_goal ? Number(row.monthly_goal) : 0,
-            currency: row.currency || 'EGP'
-          });
-        }
+        const row = payload?.new;
+        if (!row || normalizeUserId(row.id) !== targetId) return;
+
+        onDataUpdate({
+          id: row.id,
+          email: row.email,
+          updatedAt: row.updated_at || null,
+          incomes: Array.isArray(row.incomes) ? row.incomes : [],
+          students: Array.isArray(row.students) ? row.students : [],
+          withdrawals: Array.isArray(row.withdrawals) ? row.withdrawals : [],
+          jobs: Array.isArray(row.jobs) && row.jobs.length > 0 ? row.jobs : null,
+          monthlyGoal: row.monthly_goal ? Number(row.monthly_goal) : 0,
+          currency: row.currency || 'EGP'
+        });
       }
     )
     .subscribe();

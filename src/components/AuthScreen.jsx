@@ -12,14 +12,20 @@ import {
   Building2,
   ArrowRight,
   Sun,
-  Moon
+  Moon,
+  Eye,
+  EyeOff,
+  AlertCircle,
+  KeyRound
 } from 'lucide-react';
 import { auth, isFirebaseConfigured } from '../firebase';
 import {
   signInWithEmailAndPassword,
   createUserWithEmailAndPassword,
   signInWithPopup,
-  GoogleAuthProvider
+  GoogleAuthProvider,
+  updateProfile,
+  sendPasswordResetEmail
 } from 'firebase/auth';
 
 export default function AuthScreen({
@@ -33,74 +39,144 @@ export default function AuthScreen({
   const [role, setRole] = useState('معلم ومطور برمجيات');
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
+  const [showPassword, setShowPassword] = useState(false);
   const [isLoading, setIsLoading] = useState(false);
+  const [authError, setAuthError] = useState(null); // { message, suggestRegister, canReset }
 
   const isFirebaseActive = isFirebaseConfigured();
 
   const handleSubmit = async (e) => {
     e.preventDefault();
+    const cleanEmail = email.trim().toLowerCase();
+    const cleanName = name.trim();
+    setAuthError(null);
+
+    if (!cleanEmail || !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(cleanEmail)) {
+      const msg = 'يرجى كتابة البريد الإلكتروني بشكل صحيح وبدون مسافات.';
+      setAuthError({ message: msg, suggestRegister: false, canReset: false });
+      showToast(msg, 'error');
+      return;
+    }
+
+    if (isRegister && !cleanName) {
+      const msg = 'يرجى إدخال اسمك الكريم لإنشاء الحساب.';
+      setAuthError({ message: msg, suggestRegister: false, canReset: false });
+      showToast(msg, 'error');
+      return;
+    }
+
+    if (password.length < 6) {
+      const msg = 'كلمة المرور يجب أن تكون 6 أحرف أو أرقام على الأقل.';
+      setAuthError({ message: msg, suggestRegister: false, canReset: false });
+      showToast(msg, 'error');
+      return;
+    }
+
     setIsLoading(true);
 
     try {
-      // If Firebase is configured, perform real Cloud Auth
+      // Real Cloud Auth via Firebase
       if (isFirebaseActive && auth) {
         if (isRegister) {
-          const res = await createUserWithEmailAndPassword(auth, email, password);
+          const res = await createUserWithEmailAndPassword(auth, cleanEmail, password);
+          if (cleanName) {
+            try {
+              await updateProfile(res.user, { displayName: cleanName });
+            } catch (profileErr) {
+              console.warn('Could not update profile displayName:', profileErr);
+            }
+          }
           const userData = {
-            name: name.trim() || email.split('@')[0],
-            email: email.trim(),
-            role: role.trim(),
-            avatar: (name.trim() || email).charAt(0).toUpperCase(),
+            name: cleanName || cleanEmail.split('@')[0],
+            email: cleanEmail,
+            role: role.trim() || 'معلم ومطور برمجيات',
+            avatar: (cleanName || cleanEmail).charAt(0).toUpperCase(),
             uid: res.user.uid,
-            isCloud: true
+            isCloud: true,
+            isLocalOnly: false
           };
-          showToast('تم إنشاء الحساب ومزامنته بالسحابة بنجاح!', 'success');
+          showToast('تم إنشاء الحساب وتخصيص بياناته بنجاح!', 'success');
           onLoginSuccess(userData);
         } else {
-          const res = await signInWithEmailAndPassword(auth, email, password);
+          const res = await signInWithEmailAndPassword(auth, cleanEmail, password);
+          const resolvedEmail = (res.user.email || cleanEmail).toLowerCase().trim();
+          const resolvedName = res.user.displayName || resolvedEmail.split('@')[0];
           const userData = {
-            name: res.user.displayName || email.split('@')[0],
-            email: email.trim(),
+            name: resolvedName,
+            email: resolvedEmail,
             role: 'مستخدم سحابي',
-            avatar: email.charAt(0).toUpperCase(),
+            avatar: resolvedName.charAt(0).toUpperCase(),
             uid: res.user.uid,
-            isCloud: true
+            isCloud: true,
+            isLocalOnly: false
           };
           showToast('تم تسجيل الدخول بنجاح! مرحباً بعودتك.', 'success');
           onLoginSuccess(userData);
         }
       } else {
-        // Local Account Authentication Gate
-        if (isRegister && !name.trim()) {
-          showToast('يرجى إدخال اسمك الكريم', 'error');
-          setIsLoading(false);
-          return;
-        }
-
-        const userData = {
-          name: isRegister ? name.trim() : (name.trim() || 'أحمد محمد'),
-          role: role.trim() || 'معلم ومحاضر مستقل',
-          email: email.trim() || 'user@example.com',
-          avatar: (name.trim() || 'أ').charAt(0).toUpperCase(),
-          createdAt: new Date().toISOString()
-        };
-
-        showToast(isRegister ? 'تم إنشاء حسابك وتفعيله بنجاح!' : 'مرحباً بك مجدداً في مدخولي!', 'success');
-        onLoginSuccess(userData);
+        const msg = 'خدمة المصادقة السحابية غير متاحة حالياً. يمكنك استخدام "الحساب المحلي" بالأسفل.';
+        setAuthError({ message: msg, suggestRegister: false, canReset: false });
+        showToast(msg, 'error');
       }
     } catch (err) {
       console.error(err);
       let errMsg = 'حدث خطأ أثناء تسجيل الدخول، تأكد من صحة البيانات.';
+      let suggestRegister = false;
+      let canReset = false;
+
       if (err.code === 'auth/invalid-credential' || err.code === 'auth/wrong-password') {
-        errMsg = isRegister ? 'تعذر إنشاء الحساب، يرجى المحاولة ببيانات أخرى.' : 'البريد أو كلمة المرور غير صحيحة. إذا كنت مستخدماً جديداً، انقر فوق "إنشاء حساب جديد".';
+        if (isRegister) {
+          errMsg = 'تعذر إنشاء الحساب، تأكد من البريد وكلمة المرور.';
+        } else {
+          errMsg =
+            'البريد الإلكتروني غير مسجل بكلمة مرور أو كلمة المرور غير صحيحة. لو دي أول مرة تستخدم الإيميل ده (أو كنت بتدخل بـ Google قبل كده)، أنشئ حساب جديد أو اضغط نسيت كلمة المرور.';
+          suggestRegister = true;
+          canReset = true;
+        }
       } else if (err.code === 'auth/user-not-found') {
-        errMsg = 'هذا البريد غير مسجل. يرجى الضغط على "إنشاء حساب جديد" في الأعلى.';
+        errMsg = 'هذا البريد غير مسجل بعد. يمكنك إنشاء حساب خاص بك به الآن.';
+        suggestRegister = true;
+      } else if (err.code === 'auth/invalid-email') {
+        errMsg = 'صيغة البريد الإلكتروني غير صحيحة، تأكد من كتابته بدون مسافات.';
       } else if (err.code === 'auth/email-already-in-use') {
-        errMsg = 'هذا البريد مسجل بالفعل، يمكنك تسجيل الدخول به مباشرة.';
+        errMsg = 'هذا البريد مسجل بالفعل! انتقل لتبويب "تسجيل الدخول" وأدخل كلمة المرور (أو استعد كلمة المرور).';
+        canReset = true;
       } else if (err.code === 'auth/weak-password') {
         errMsg = 'كلمة المرور يجب أن تكون 6 أحرف أو أرقام على الأقل.';
+      } else if (err.code === 'auth/too-many-requests') {
+        errMsg = 'تم إيقاف المحاولات مؤقتاً لكثرة المحاولات الخاطئة. انتظر قليلاً أو استخدم "نسيت كلمة المرور".';
+        canReset = true;
+      } else if (err.code === 'auth/network-request-failed') {
+        errMsg = 'تعذر الاتصال بالإنترنت. تأكد من اتصالك بالشبكة أو استخدم الحساب المحلي بالأسفل.';
+      } else if (err.code === 'auth/operation-not-allowed') {
+        errMsg = 'تسجيل الدخول بالبريد وكلمة المرور غير مفعل حالياً في إعدادات Firebase Console.';
       }
+
+      setAuthError({ message: errMsg, suggestRegister, canReset });
       showToast(errMsg, 'error');
+    } finally {
+      setIsLoading(false);
+    }
+  };
+
+  // Password Reset Handler
+  const handlePasswordReset = async () => {
+    const cleanEmail = email.trim().toLowerCase();
+    if (!cleanEmail || !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(cleanEmail)) {
+      showToast('اكتب بريدك الإلكتروني أولاً لنرسل لك رابط تعيين كلمة المرور.', 'error');
+      return;
+    }
+    if (!auth) return;
+
+    try {
+      setIsLoading(true);
+      await sendPasswordResetEmail(auth, cleanEmail);
+      const msg = `تم إرسال رابط تعيين/تغيير كلمة المرور إلى بريدك (${cleanEmail}). راجع البريد الوارد أو الـ Spam.`;
+      setAuthError({ message: msg, suggestRegister: false, canReset: false, isInfo: true });
+      showToast(msg, 'success');
+    } catch (err) {
+      console.error(err);
+      showToast('تعذر إرسال رابط استعادة كلمة المرور، تأكد من صحة البريد.', 'error');
     } finally {
       setIsLoading(false);
     }
@@ -113,18 +189,22 @@ export default function AuthScreen({
       return;
     }
 
+    setAuthError(null);
     try {
       setIsLoading(true);
       const provider = new GoogleAuthProvider();
       provider.setCustomParameters({ prompt: 'select_account' });
       const res = await signInWithPopup(auth, provider);
+      const resolvedEmail = (res.user.email || '').toLowerCase().trim();
+      const resolvedName = res.user.displayName || resolvedEmail.split('@')[0];
       const userData = {
-        name: res.user.displayName || res.user.email.split('@')[0],
-        email: res.user.email,
+        name: resolvedName,
+        email: resolvedEmail,
         role: 'مستخدم معتمد',
-        avatar: (res.user.displayName || res.user.email).charAt(0).toUpperCase(),
+        avatar: resolvedName.charAt(0).toUpperCase(),
         uid: res.user.uid,
-        isCloud: true
+        isCloud: true,
+        isLocalOnly: false
       };
       showToast('تم تسجيل الدخول بحساب Google بنجاح!', 'success');
       onLoginSuccess(userData);
@@ -142,19 +222,6 @@ export default function AuthScreen({
     } finally {
       setIsLoading(false);
     }
-  };
-
-  // Fast Demo Login
-  const handleQuickDemoLogin = () => {
-    const demoUser = {
-      name: 'أحمد محمد',
-      role: 'معلم ومطور برمجيات',
-      email: 'ahmed@example.com',
-      avatar: 'أ',
-      isDemo: true
-    };
-    showToast('تم تسجيل الدخول بالحساب التجريبي!', 'success');
-    onLoginSuccess(demoUser);
   };
 
   return (
@@ -214,7 +281,10 @@ export default function AuthScreen({
         <div className="flex bg-slate-800/80 p-1 rounded-2xl border border-slate-700/70 mb-5 text-xs font-bold">
           <button
             type="button"
-            onClick={() => setIsRegister(false)}
+            onClick={() => {
+              setIsRegister(false);
+              setAuthError(null);
+            }}
             className={`flex-1 py-2 rounded-xl transition duration-200 ${
               !isRegister
                 ? 'bg-gradient-to-r from-emerald-600 to-teal-500 text-white shadow-md'
@@ -225,7 +295,10 @@ export default function AuthScreen({
           </button>
           <button
             type="button"
-            onClick={() => setIsRegister(true)}
+            onClick={() => {
+              setIsRegister(true);
+              setAuthError(null);
+            }}
             className={`flex-1 py-2 rounded-xl transition duration-200 ${
               isRegister
                 ? 'bg-gradient-to-r from-emerald-600 to-teal-500 text-white shadow-md'
@@ -309,30 +382,101 @@ export default function AuthScreen({
               <input
                 type="email"
                 required
+                dir="ltr"
                 placeholder="name@example.com"
                 value={email}
-                onChange={(e) => setEmail(e.target.value)}
-                className="w-full pl-3 pr-9 py-2.5 rounded-xl bg-slate-800/80 border border-slate-700 text-xs text-white placeholder-slate-500 outline-none focus:ring-2 focus:ring-emerald-500 transition"
+                onChange={(e) => {
+                  setEmail(e.target.value);
+                  if (authError) setAuthError(null);
+                }}
+                className="w-full pl-3 pr-9 py-2.5 rounded-xl bg-slate-800/80 border border-slate-700 text-xs text-white placeholder-slate-500 outline-none focus:ring-2 focus:ring-emerald-500 transition text-left"
               />
             </div>
           </div>
 
           <div>
-            <label className="block text-xs font-semibold text-slate-300 mb-1">
-              كلمة المرور أو رمز الحماية (PIN) <span className="text-emerald-400">*</span>
-            </label>
+            <div className="flex items-center justify-between mb-1">
+              <label className="block text-xs font-semibold text-slate-300">
+                كلمة المرور أو رمز الحماية (PIN) <span className="text-emerald-400">*</span>
+              </label>
+              {!isRegister && isFirebaseActive && (
+                <button
+                  type="button"
+                  onClick={handlePasswordReset}
+                  disabled={isLoading}
+                  className="text-[11px] text-emerald-400 hover:text-emerald-300 hover:underline transition"
+                >
+                  نسيت كلمة المرور؟
+                </button>
+              )}
+            </div>
             <div className="relative">
               <Lock className="w-4 h-4 absolute right-3 top-1/2 -translate-y-1/2 text-slate-400" />
               <input
-                type="password"
+                type={showPassword ? 'text' : 'password'}
                 required
                 placeholder="••••••••"
                 value={password}
-                onChange={(e) => setPassword(e.target.value)}
-                className="w-full pl-3 pr-9 py-2.5 rounded-xl bg-slate-800/80 border border-slate-700 text-xs text-white placeholder-slate-500 outline-none focus:ring-2 focus:ring-emerald-500 transition"
+                onChange={(e) => {
+                  setPassword(e.target.value);
+                  if (authError) setAuthError(null);
+                }}
+                className="w-full pl-9 pr-9 py-2.5 rounded-xl bg-slate-800/80 border border-slate-700 text-xs text-white placeholder-slate-500 outline-none focus:ring-2 focus:ring-emerald-500 transition"
               />
+              <button
+                type="button"
+                onClick={() => setShowPassword(!showPassword)}
+                className="absolute left-3 top-1/2 -translate-y-1/2 text-slate-400 hover:text-slate-200 transition"
+                tabIndex={-1}
+                title={showPassword ? 'إخفاء كلمة المرور' : 'إظهار كلمة المرور'}
+              >
+                {showPassword ? <EyeOff className="w-4 h-4" /> : <Eye className="w-4 h-4" />}
+              </button>
             </div>
           </div>
+
+          {/* Inline Actionable Error / Info Banner */}
+          {authError && (
+            <div
+              className={`p-3 rounded-2xl border text-xs space-y-2 animate-in fade-in duration-200 ${
+                authError.isInfo
+                  ? 'bg-emerald-950/60 border-emerald-500/40 text-emerald-200'
+                  : 'bg-rose-950/60 border-rose-500/40 text-rose-200'
+              }`}
+            >
+              <div className="flex items-start gap-2">
+                <AlertCircle className={`w-4 h-4 shrink-0 mt-0.5 ${authError.isInfo ? 'text-emerald-400' : 'text-rose-400'}`} />
+                <p className="leading-relaxed text-[11px]">{authError.message}</p>
+              </div>
+              {(authError.suggestRegister || authError.canReset) && (
+                <div className="flex flex-wrap items-center gap-2 pt-1">
+                  {authError.suggestRegister && (
+                    <button
+                      type="button"
+                      onClick={() => {
+                        setIsRegister(true);
+                        setAuthError(null);
+                      }}
+                      className="px-2.5 py-1.5 rounded-lg bg-emerald-600 hover:bg-emerald-500 text-white text-[11px] font-bold transition flex items-center gap-1"
+                    >
+                      <UserPlus className="w-3 h-3" />
+                      <span>إنشاء حساب جديد بهذا البريد</span>
+                    </button>
+                  )}
+                  {authError.canReset && (
+                    <button
+                      type="button"
+                      onClick={handlePasswordReset}
+                      className="px-2.5 py-1.5 rounded-lg bg-slate-800 hover:bg-slate-700 text-slate-200 border border-slate-600 text-[11px] font-bold transition flex items-center gap-1"
+                    >
+                      <KeyRound className="w-3 h-3" />
+                      <span>تعيين / استعادة كلمة المرور</span>
+                    </button>
+                  )}
+                </div>
+              )}
+            </div>
+          )}
 
           <div className="pt-2">
             <button
@@ -345,7 +489,7 @@ export default function AuthScreen({
             </button>
           </div>
 
-          {/* Offline / Local fallback access */}
+          {/* Offline / Local fallback access (strictly device-local, zero cloud mixing) */}
           <div className="pt-2 text-center">
             <button
               type="button"
@@ -355,14 +499,16 @@ export default function AuthScreen({
                   role: 'معلم ومحاضر',
                   email: 'local@device.app',
                   avatar: 'م',
+                  isCloud: false,
+                  isLocalOnly: true,
                   createdAt: new Date().toISOString()
                 };
-                showToast('مرحباً بك! تم الدخول بنجاح مع حفظ البيانات محلياً على جهازك.', 'success');
+                showToast('تم الدخول بالحساب المحلي (البيانات محفوظة على هذا الجهاز فقط).', 'success');
                 onLoginSuccess(localUser);
               }}
               className="text-[11px] text-slate-400 hover:text-emerald-400 transition underline underline-offset-4"
             >
-              المتابعة بحساب محلي (دون الحاجة لـ Google أو الإنترنت)
+              المتابعة بحساب محلي على هذا الجهاز فقط (دون مزامنة سحابية)
             </button>
           </div>
 

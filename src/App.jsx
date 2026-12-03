@@ -1,4 +1,4 @@
-import React, { useState, useEffect, useMemo } from 'react';
+import React, { useState, useEffect, useMemo, useRef } from 'react';
 import Navbar from './components/Navbar';
 import StatsCards from './components/StatsCards';
 import JobsSummaryCards from './components/JobsSummaryCards';
@@ -31,7 +31,8 @@ import {
 import {
   fetchUserDataFromSupabase,
   syncUserDataToSupabase,
-  subscribeToSupabaseUserData
+  subscribeToSupabaseUserData,
+  normalizeUserId
 } from './supabase';
 import { onAuthStateChanged, signOut } from 'firebase/auth';
 import {
@@ -45,18 +46,149 @@ import {
   normalizeDateString
 } from './constants';
 
-// Helper to merge local & remote records without losing local unsynced data
-const mergeRecordsById = (baseArr = [], priorityArr = [], deletedIds = new Set()) => {
+const LEGACY_DUMMY_INCOME_IDS = new Set([
+  'inc-1', 'inc-2', 'inc-3', 'inc-4', 'inc-5', 'inc-6', 'inc-7',
+  'inc-101', 'inc-102', 'inc-103', 'inc-201', 'inc-202', 'inc-301', 'inc-302'
+]);
+const LEGACY_DUMMY_STUDENT_IDS = new Set(['std-1', 'std-2', 'std-3', 'std-4', 'std-5', 'std-6']);
+
+const createUniqueId = (prefix) => {
+  if (typeof crypto !== 'undefined' && typeof crypto.randomUUID === 'function') {
+    return `${prefix}-${crypto.randomUUID()}`;
+  }
+  return `${prefix}-${Date.now()}-${Math.random().toString(36).slice(2, 7)}`;
+};
+
+const getScopedKey = (userId, suffix) => `monthly_income_v2:${userId}:${suffix}`;
+
+const clearLegacyGlobalDataKeys = () => {
+  try {
+    localStorage.removeItem('monthly_income_data');
+    localStorage.removeItem('monthly_income_students');
+    localStorage.removeItem('monthly_income_withdrawals');
+    localStorage.removeItem('monthly_income_jobs');
+    localStorage.removeItem('monthly_income_goal');
+  } catch (e) {}
+};
+
+const safeParseArray = (raw, fallback = []) => {
+  try {
+    if (!raw) return fallback;
+    const parsed = JSON.parse(raw);
+    return Array.isArray(parsed) ? parsed : fallback;
+  } catch {
+    return fallback;
+  }
+};
+
+const loadScopedUserData = (userId) => {
+  if (!userId) {
+    return {
+      incomes: [],
+      students: [],
+      withdrawals: [],
+      jobs: DEFAULT_JOBS,
+      monthlyGoal: 35000,
+      deletedIds: new Set(),
+      migratedFromLegacy: false
+    };
+  }
+
+  let migratedFromLegacy = false;
+  const scopedIncomesRaw = localStorage.getItem(getScopedKey(userId, 'incomes'));
+
+  // One-time safe migration ONLY if the stored legacy user email matches this exact userId
+  if (scopedIncomesRaw === null) {
+    try {
+      const savedUserRaw = localStorage.getItem('monthly_income_user');
+      const savedUserEmail = savedUserRaw ? (JSON.parse(savedUserRaw)?.email || '').toLowerCase().trim() : '';
+      const legacyIncomesRaw = localStorage.getItem('monthly_income_data');
+      if (savedUserEmail && savedUserEmail === userId && legacyIncomesRaw !== null) {
+        const legacyIncomes = safeParseArray(legacyIncomesRaw, []).filter((i) => i && !LEGACY_DUMMY_INCOME_IDS.has(i.id));
+        const legacyStudents = safeParseArray(localStorage.getItem('monthly_income_students'), []).filter((s) => s && !LEGACY_DUMMY_STUDENT_IDS.has(s.id));
+        const legacyWithdrawals = safeParseArray(localStorage.getItem('monthly_income_withdrawals'), []);
+        const legacyJobs = safeParseArray(localStorage.getItem('monthly_income_jobs'), DEFAULT_JOBS);
+        const legacyGoalRaw = localStorage.getItem('monthly_income_goal');
+        const legacyGoal = legacyGoalRaw !== null && !isNaN(parseFloat(legacyGoalRaw)) ? parseFloat(legacyGoalRaw) : 35000;
+
+        localStorage.setItem(getScopedKey(userId, 'incomes'), JSON.stringify(legacyIncomes));
+        localStorage.setItem(getScopedKey(userId, 'students'), JSON.stringify(legacyStudents));
+        localStorage.setItem(getScopedKey(userId, 'withdrawals'), JSON.stringify(legacyWithdrawals));
+        localStorage.setItem(getScopedKey(userId, 'jobs'), JSON.stringify(legacyJobs.length > 0 ? legacyJobs : DEFAULT_JOBS));
+        localStorage.setItem(getScopedKey(userId, 'goal'), String(legacyGoal));
+        clearLegacyGlobalDataKeys();
+        migratedFromLegacy = true;
+      } else {
+        // Ensure stale legacy keys from another account are wiped so they can never bleed into a new account
+        clearLegacyGlobalDataKeys();
+      }
+    } catch {
+      clearLegacyGlobalDataKeys();
+    }
+  }
+
+  const incomes = safeParseArray(localStorage.getItem(getScopedKey(userId, 'incomes')), [])
+    .filter((i) => i && !LEGACY_DUMMY_INCOME_IDS.has(i.id));
+  const students = safeParseArray(localStorage.getItem(getScopedKey(userId, 'students')), [])
+    .filter((s) => s && !LEGACY_DUMMY_STUDENT_IDS.has(s.id));
+  const withdrawals = safeParseArray(localStorage.getItem(getScopedKey(userId, 'withdrawals')), []);
+  const parsedJobs = safeParseArray(localStorage.getItem(getScopedKey(userId, 'jobs')), DEFAULT_JOBS);
+  const jobs = parsedJobs.length > 0 ? parsedJobs : DEFAULT_JOBS;
+  const savedGoalRaw = localStorage.getItem(getScopedKey(userId, 'goal'));
+  const monthlyGoal = savedGoalRaw !== null && !isNaN(parseFloat(savedGoalRaw)) ? parseFloat(savedGoalRaw) : 35000;
+  const deletedArr = safeParseArray(localStorage.getItem(getScopedKey(userId, 'deletedIds')), []);
+
+  return {
+    incomes,
+    students,
+    withdrawals,
+    jobs,
+    monthlyGoal,
+    deletedIds: new Set(deletedArr),
+    migratedFromLegacy
+  };
+};
+
+const saveScopedKey = (userId, suffix, value) => {
+  if (!userId) return;
+  try {
+    const serialized = typeof value === 'string' ? value : JSON.stringify(value);
+    localStorage.setItem(getScopedKey(userId, suffix), serialized);
+  } catch (e) {
+    console.warn('localStorage write warning:', e);
+  }
+};
+
+// Reconcile remote snapshot with local list:
+// - Deleted IDs are never resurrected.
+// - Only unsynced local additions/edits (in dirtyIds) are kept over remote snapshot.
+const reconcileRemoteList = (remoteArr = [], localArr = [], dirtyIds = new Set(), deletedIds = new Set()) => {
   const map = new Map();
-  // 1. Base items
-  (baseArr || []).forEach((item) => {
-    if (item && item.id && !deletedIds.has(item.id)) map.set(item.id, item);
+  (remoteArr || []).forEach((item) => {
+    if (item && item.id && !deletedIds.has(item.id)) {
+      map.set(item.id, item);
+    }
   });
-  // 2. Priority items take precedence
-  (priorityArr || []).forEach((item) => {
-    if (item && item.id && !deletedIds.has(item.id)) map.set(item.id, item);
+  (localArr || []).forEach((item) => {
+    if (item && item.id && dirtyIds.has(item.id) && !deletedIds.has(item.id)) {
+      map.set(item.id, item);
+    }
   });
   return Array.from(map.values());
+};
+
+const computeSyncSignature = (data) => {
+  try {
+    return JSON.stringify({
+      incomes: data.incomes || [],
+      students: data.students || [],
+      withdrawals: data.withdrawals || [],
+      jobs: data.jobs || [],
+      monthlyGoal: data.monthlyGoal || 0
+    });
+  } catch {
+    return '';
+  }
 };
 
 export default function App() {
@@ -99,116 +231,87 @@ export default function App() {
 
   const [cloudUser, setCloudUser] = useState(null);
   const [isSyncing, setIsSyncing] = useState(false);
-  const [deletedIds, setDeletedIds] = useState(() => new Set());
 
-  // Cloud sync catch helper with informative, user-friendly warnings
-  const handleCloudSyncCatch = (err) => {
-    console.warn('Cloud sync error:', err);
-  };
+  // Determine strictly isolated active account identity
+  const activeUserId = useMemo(() => {
+    const raw = cloudUser?.email || currentUser?.email || '';
+    const clean = raw.toLowerCase().trim();
+    if (!clean || clean === 'user@example.com') return '';
+    return clean;
+  }, [cloudUser, currentUser]);
 
-  // Helper to determine active sync user ID across devices
-  const getEffectiveUserId = () => {
-    const raw = cloudUser?.email || currentUser?.email || 'galalelaaser101@gmail.com';
-    return (raw && raw !== 'user@example.com' ? raw : 'galalelaaser101@gmail.com').toLowerCase().trim();
-  };
+  const isLocalOnlyUser = useMemo(() => {
+    if (cloudUser) return false;
+    if (!currentUser) return true;
+    const email = (currentUser.email || '').toLowerCase().trim();
+    return Boolean(currentUser.isLocalOnly) || email === 'local@device.app' || !email;
+  }, [cloudUser, currentUser]);
+
+  const cloudSyncId = useMemo(() => {
+    if (isLocalOnlyUser) return '';
+    return normalizeUserId(activeUserId);
+  }, [activeUserId, isLocalOnlyUser]);
+
+  // Refs for pure, StrictMode-safe mutations and accurate Realtime closures
+  const activeUserIdRef = useRef(activeUserId);
+  activeUserIdRef.current = activeUserId;
+  const cloudSyncIdRef = useRef(cloudSyncId);
+  cloudSyncIdRef.current = cloudSyncId;
+  const deletedIdsRef = useRef(new Set());
+  const dirtyIdsRef = useRef(new Set());
+  const lastSyncedSignatureRef = useRef('');
 
   // Central multi-backend synchronization dispatcher
-  const syncToAllBackends = (dataPayload) => {
-    const syncId = getEffectiveUserId();
-    // 1. Primary: Supabase Realtime (Instant WebSocket sync, no quotas, 100% free)
-    syncUserDataToSupabase(syncId, dataPayload, currentUser?.email || cloudUser?.email || '')
-      .catch((err) => console.warn('Supabase sync error:', err));
+  const syncToAllBackends = async (dataPayload, touchedIds = []) => {
+    const syncId = cloudSyncIdRef.current;
+    if (!syncId) return; // Local-only or unauthenticated accounts never sync to cloud
 
-    // 2. Secondary fallback: Firebase (best-effort)
-    if (cloudUser) {
+    const emailToSave = cloudUser?.email || currentUser?.email || syncId;
+
+    // 1. Primary: Supabase Realtime (strictly scoped to syncId)
+    try {
+      await syncUserDataToSupabase(syncId, dataPayload, emailToSave);
+      touchedIds.forEach((id) => dirtyIdsRef.current.delete(id));
+      lastSyncedSignatureRef.current = computeSyncSignature({
+        incomes: dataPayload.incomes !== undefined ? dataPayload.incomes : incomesRef.current,
+        students: dataPayload.students !== undefined ? dataPayload.students : studentsRef.current,
+        withdrawals: dataPayload.withdrawals !== undefined ? dataPayload.withdrawals : withdrawalsRef.current,
+        jobs: dataPayload.jobs !== undefined ? dataPayload.jobs : jobsRef.current,
+        monthlyGoal: dataPayload.monthlyGoal !== undefined ? dataPayload.monthlyGoal : monthlyGoalRef.current
+      });
+    } catch (err) {
+      console.warn('Supabase sync error:', err);
+    }
+
+    // 2. Secondary fallback: Firebase (best-effort, strictly scoped by uid)
+    if (cloudUser?.uid) {
       syncUserDataToCloud(cloudUser.uid, dataPayload).catch((err) => {
         console.warn('Firebase background fallback info:', err);
       });
     }
   };
 
-  // 4. Incomes State - 100% Clean, zero dummy records
-  const [incomes, setIncomes] = useState(() => {
-    try {
-      const saved = localStorage.getItem('monthly_income_data');
-      if (saved) {
-        const parsed = JSON.parse(saved);
-        const clean = parsed.filter(i => !['inc-1', 'inc-2', 'inc-3', 'inc-4', 'inc-5', 'inc-6', 'inc-7', 'inc-101', 'inc-102', 'inc-103', 'inc-201', 'inc-202', 'inc-301', 'inc-302'].includes(i.id));
-        return clean;
-      }
-      return [];
-    } catch (e) {
-      return [];
-    }
-  });
+  // 4. User-Scoped Data States (initialized strictly for activeUserId)
+  const initialScopedData = useMemo(() => loadScopedUserData(activeUserId), []);
 
-  // 5. Jobs State - User's 4 core work streams
-  const [jobs, setJobs] = useState(() => {
-    try {
-      const saved = localStorage.getItem('monthly_income_jobs');
-      return saved ? JSON.parse(saved) : DEFAULT_JOBS;
-    } catch (e) {
-      return DEFAULT_JOBS;
-    }
-  });
+  const [incomes, setIncomes] = useState(() => initialScopedData.incomes);
+  const [jobs, setJobs] = useState(() => initialScopedData.jobs);
+  const [students, setStudents] = useState(() => initialScopedData.students);
+  const [withdrawals, setWithdrawals] = useState(() => initialScopedData.withdrawals);
+  const [monthlyGoal, setMonthlyGoal] = useState(() => initialScopedData.monthlyGoal);
 
-  // 6. Students State - 100% Clean, zero dummy students
-  const [students, setStudents] = useState(() => {
-    try {
-      const saved = localStorage.getItem('monthly_income_students');
-      if (saved) {
-        const parsed = JSON.parse(saved);
-        const clean = parsed.filter(s => !['std-1', 'std-2', 'std-3', 'std-4', 'std-5', 'std-6'].includes(s.id));
-        return clean;
-      }
-      return [];
-    } catch (e) {
-      return [];
-    }
-  });
+  deletedIdsRef.current = initialScopedData.deletedIds;
 
-  // 7. Withdrawals & Expenses State (سحب المبالغ والمصروفات)
-  const [withdrawals, setWithdrawals] = useState(() => {
-    try {
-      const saved = localStorage.getItem('monthly_income_withdrawals');
-      return saved ? JSON.parse(saved) : [];
-    } catch (e) {
-      return [];
-    }
-  });
-
-  // 8. Selected Month (YYYY-MM) - Defaults to the user's current month
-  const [selectedMonth, setSelectedMonth] = useState(() => {
-    try {
-      const now = new Date();
-      return `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, '0')}`;
-    } catch {
-      return '2026-11';
-    }
-  });
-
-  // 9. Fixed Currency: Egyptian Pound (ج.م)
-  const currency = DEFAULT_CURRENCY;
-
-  // 10. Dark Mode State
-  const [darkMode, setDarkMode] = useState(() => {
-    try {
-      const saved = localStorage.getItem('monthly_income_dark_mode');
-      return saved !== null ? JSON.parse(saved) : false;
-    } catch (e) {
-      return false;
-    }
-  });
-
-  // 11. Monthly Goal
-  const [monthlyGoal, setMonthlyGoal] = useState(() => {
-    try {
-      const saved = localStorage.getItem('monthly_income_goal');
-      return saved !== null ? parseFloat(saved) : 35000;
-    } catch (e) {
-      return 35000;
-    }
-  });
+  const incomesRef = useRef(incomes);
+  incomesRef.current = incomes;
+  const jobsRef = useRef(jobs);
+  jobsRef.current = jobs;
+  const studentsRef = useRef(students);
+  studentsRef.current = students;
+  const withdrawalsRef = useRef(withdrawals);
+  withdrawalsRef.current = withdrawals;
+  const monthlyGoalRef = useRef(monthlyGoal);
+  monthlyGoalRef.current = monthlyGoal;
 
   // Active Navigation Tab: 'incomes' | 'withdrawals'
   const [activeTab, setActiveTab] = useState(() => {
@@ -321,25 +424,50 @@ export default function App() {
     };
   }, [isAnyModalOpen]);
 
-  // Check Firebase Auth state & Real-time Subscription
+  // Check Firebase Auth state & keep currentUser strictly aligned with verified Firebase user
   useEffect(() => {
     if (!auth) return;
     const unsubscribeAuth = onAuthStateChanged(auth, (user) => {
       setCloudUser(user);
       if (user) {
+        const resolvedEmail = (user.email || '').toLowerCase().trim();
+        const resolvedName = user.displayName || resolvedEmail.split('@')[0] || 'مستخدم';
         setCurrentUser((prev) => {
-          const updated = prev || {
-            name: user.displayName || user.email?.split('@')[0] || 'مستخدم',
-            email: user.email,
+          if (
+            prev &&
+            !prev.isLocalOnly &&
+            (prev.email || '').toLowerCase().trim() === resolvedEmail
+          ) {
+            const aligned = { ...prev, uid: user.uid, isCloud: true, isLocalOnly: false };
+            try {
+              localStorage.setItem('monthly_income_user', JSON.stringify(aligned));
+            } catch (e) {}
+            return aligned;
+          }
+          const updated = {
+            name: resolvedName,
+            email: resolvedEmail,
             role: 'مستخدم سحابي',
-            avatar: (user.displayName || user.email || 'م').charAt(0).toUpperCase(),
+            avatar: resolvedName.charAt(0).toUpperCase(),
             uid: user.uid,
-            isCloud: true
+            isCloud: true,
+            isLocalOnly: false
           };
           try {
             localStorage.setItem('monthly_income_user', JSON.stringify(updated));
           } catch (e) {}
           return updated;
+        });
+      } else {
+        // If Firebase reports signed out while a cloud session was cached, force re-authentication
+        setCurrentUser((prev) => {
+          if (prev && prev.isCloud && !prev.isLocalOnly) {
+            try {
+              localStorage.removeItem('monthly_income_user');
+            } catch (e) {}
+            return null;
+          }
+          return prev;
         });
       }
     });
@@ -348,85 +476,129 @@ export default function App() {
 
   const [isInitialCloudLoaded, setIsInitialCloudLoaded] = useState(false);
 
-  // 1. 100% Automatic Background Cloud Sync & Realtime Subscription via Supabase
+  // 1. Account-Isolated Data Loading + Automatic Supabase Sync & Filtered Realtime
   useEffect(() => {
     let isMounted = true;
-    const syncId = getEffectiveUserId();
+    const userId = activeUserId;
+    const syncId = cloudSyncId;
+
+    // Gate: If no user is logged in, immediately clear in-memory data and do ZERO cloud fetching
+    if (!userId) {
+      incomesRef.current = [];
+      studentsRef.current = [];
+      withdrawalsRef.current = [];
+      jobsRef.current = DEFAULT_JOBS;
+      monthlyGoalRef.current = 35000;
+      deletedIdsRef.current = new Set();
+      dirtyIdsRef.current = new Set();
+      lastSyncedSignatureRef.current = '';
+
+      setIncomes([]);
+      setStudents([]);
+      setWithdrawals([]);
+      setJobs(DEFAULT_JOBS);
+      setMonthlyGoal(35000);
+      setIsSyncing(false);
+      setIsInitialCloudLoaded(false);
+      return;
+    }
+
+    // Load strictly this account's scoped localStorage immediately (prevents cross-account leaks)
+    const scopedData = loadScopedUserData(userId);
+    incomesRef.current = scopedData.incomes;
+    studentsRef.current = scopedData.students;
+    withdrawalsRef.current = scopedData.withdrawals;
+    jobsRef.current = scopedData.jobs;
+    monthlyGoalRef.current = scopedData.monthlyGoal;
+    deletedIdsRef.current = scopedData.deletedIds;
+    dirtyIdsRef.current = new Set();
+    lastSyncedSignatureRef.current = '';
+
+    setIncomes(scopedData.incomes);
+    setStudents(scopedData.students);
+    setWithdrawals(scopedData.withdrawals);
+    setJobs(scopedData.jobs);
+    setMonthlyGoal(scopedData.monthlyGoal);
+
+    // Local-only mode stays strictly on-device (never syncs to/from Supabase)
+    if (!syncId) {
+      setIsSyncing(false);
+      setIsInitialCloudLoaded(true);
+      return;
+    }
 
     const runAutomaticInitialSync = async () => {
       setIsSyncing(true);
       try {
-        // Read directly from localStorage to ensure we never miss unsynced local data
-        let localIncomes = incomes;
-        let localStudents = students;
-        let localWithdrawals = withdrawals;
-        let localJobs = jobs;
-        let localGoal = monthlyGoal;
-
-        try {
-          const savedInc = localStorage.getItem('monthly_income_data');
-          if (savedInc) {
-            const parsed = JSON.parse(savedInc);
-            if (Array.isArray(parsed) && parsed.length > localIncomes.length) localIncomes = parsed;
-          }
-          const savedStd = localStorage.getItem('monthly_income_students');
-          if (savedStd) {
-            const parsed = JSON.parse(savedStd);
-            if (Array.isArray(parsed) && parsed.length > localStudents.length) localStudents = parsed;
-          }
-          const savedWtd = localStorage.getItem('monthly_income_withdrawals');
-          if (savedWtd) {
-            const parsed = JSON.parse(savedWtd);
-            if (Array.isArray(parsed) && parsed.length > localWithdrawals.length) localWithdrawals = parsed;
-          }
-        } catch (e) {}
+        const localIncomes = scopedData.incomes;
+        const localStudents = scopedData.students;
+        const localWithdrawals = scopedData.withdrawals;
+        const localJobs = scopedData.jobs;
+        const localGoal = scopedData.monthlyGoal;
 
         const remoteData = await fetchUserDataFromSupabase(syncId);
-        if (!isMounted) return;
+        if (!isMounted || activeUserIdRef.current !== userId) return;
 
         const hasLocalData = localIncomes.length > 0 || localStudents.length > 0 || localWithdrawals.length > 0;
-        const hasRemoteData = remoteData && (
-          (Array.isArray(remoteData.incomes) && remoteData.incomes.length > 0) ||
-          (Array.isArray(remoteData.students) && remoteData.students.length > 0) ||
-          (Array.isArray(remoteData.withdrawals) && remoteData.withdrawals.length > 0)
+        const hasRemoteData = Boolean(
+          remoteData && (
+            (Array.isArray(remoteData.incomes) && remoteData.incomes.length > 0) ||
+            (Array.isArray(remoteData.students) && remoteData.students.length > 0) ||
+            (Array.isArray(remoteData.withdrawals) && remoteData.withdrawals.length > 0) ||
+            (Array.isArray(remoteData.jobs) && remoteData.jobs.length > 0)
+          )
         );
 
         if (hasRemoteData) {
-          // Cloud already has data! Merge local with remote safely
-          const mergedIncomes = mergeRecordsById(remoteData.incomes, localIncomes, deletedIds);
-          const mergedStudents = mergeRecordsById(remoteData.students, localStudents, deletedIds);
-          const mergedWithdrawals = mergeRecordsById(remoteData.withdrawals, localWithdrawals, deletedIds);
-          const mergedJobs = (remoteData.jobs && remoteData.jobs.length > 0) ? remoteData.jobs : localJobs;
-          const mergedGoal = remoteData.monthlyGoal || localGoal;
+          const delSet = deletedIdsRef.current;
+          const dirtySet = dirtyIdsRef.current;
 
-          setIncomes(mergedIncomes);
-          setStudents(mergedStudents);
-          setWithdrawals(mergedWithdrawals);
-          setJobs(mergedJobs);
-          setMonthlyGoal(mergedGoal);
+          const nextIncomes = reconcileRemoteList(remoteData.incomes, localIncomes, dirtySet, delSet);
+          const nextStudents = reconcileRemoteList(remoteData.students, localStudents, dirtySet, delSet);
+          const nextWithdrawals = reconcileRemoteList(remoteData.withdrawals, localWithdrawals, dirtySet, delSet);
+          const nextJobs = (remoteData.jobs && remoteData.jobs.length > 0) ? remoteData.jobs : localJobs;
+          const nextGoal = remoteData.monthlyGoal || localGoal;
 
-          localStorage.setItem('monthly_income_data', JSON.stringify(mergedIncomes));
-          localStorage.setItem('monthly_income_students', JSON.stringify(mergedStudents));
-          localStorage.setItem('monthly_income_withdrawals', JSON.stringify(mergedWithdrawals));
-          localStorage.setItem('monthly_income_jobs', JSON.stringify(mergedJobs));
-          localStorage.setItem('monthly_income_goal', String(mergedGoal));
+          incomesRef.current = nextIncomes;
+          studentsRef.current = nextStudents;
+          withdrawalsRef.current = nextWithdrawals;
+          jobsRef.current = nextJobs;
+          monthlyGoalRef.current = nextGoal;
 
-          // If this device had new records not yet in cloud, auto-push merged set to cloud in background
-          const hasLocalExtras = (mergedIncomes.length > (remoteData.incomes?.length || 0)) ||
-                                 (mergedStudents.length > (remoteData.students?.length || 0)) ||
-                                 (mergedWithdrawals.length > (remoteData.withdrawals?.length || 0));
-          if (hasLocalExtras) {
+          setIncomes(nextIncomes);
+          setStudents(nextStudents);
+          setWithdrawals(nextWithdrawals);
+          setJobs(nextJobs);
+          setMonthlyGoal(nextGoal);
+
+          saveScopedKey(userId, 'incomes', nextIncomes);
+          saveScopedKey(userId, 'students', nextStudents);
+          saveScopedKey(userId, 'withdrawals', nextWithdrawals);
+          saveScopedKey(userId, 'jobs', nextJobs);
+          saveScopedKey(userId, 'goal', String(nextGoal));
+
+          lastSyncedSignatureRef.current = computeSyncSignature({
+            incomes: nextIncomes,
+            students: nextStudents,
+            withdrawals: nextWithdrawals,
+            jobs: nextJobs,
+            monthlyGoal: nextGoal
+          });
+
+          // Only push if this device had unsynced local additions/deletions
+          if (dirtySet.size > 0) {
             await syncUserDataToSupabase(syncId, {
-              incomes: mergedIncomes,
-              students: mergedStudents,
-              withdrawals: mergedWithdrawals,
-              jobs: mergedJobs,
-              monthlyGoal: mergedGoal,
+              incomes: nextIncomes,
+              students: nextStudents,
+              withdrawals: nextWithdrawals,
+              jobs: nextJobs,
+              monthlyGoal: nextGoal,
               currency: currency.code
-            }, currentUser?.email || cloudUser?.email || '');
+            }, activeUserIdRef.current);
+            dirtyIdsRef.current.clear();
           }
-        } else if (hasLocalData) {
-          // Supabase is empty, but this device has local data! Auto-upload to cloud in background
+        } else if (hasLocalData && scopedData.migratedFromLegacy) {
+          // Brand-new cloud row for a migrated legacy session of the same account
           await syncUserDataToSupabase(syncId, {
             incomes: localIncomes,
             jobs: localJobs,
@@ -434,7 +606,7 @@ export default function App() {
             withdrawals: localWithdrawals,
             monthlyGoal: localGoal,
             currency: currency.code
-          }, currentUser?.email || cloudUser?.email || '');
+          }, activeUserIdRef.current);
         }
       } catch (err) {
         console.warn('Auto Supabase sync on mount:', err);
@@ -448,49 +620,65 @@ export default function App() {
 
     runAutomaticInitialSync();
 
-    // 2. Real-time Subscription to listen for changes from Mobile / Other devices via WebSockets
+    // 2. Real-time Subscription strictly filtered to this userId
     const unsubscribeSupabase = subscribeToSupabaseUserData(syncId, (remoteData) => {
-      if (!isMounted || !remoteData) return;
-      
-      // Merge remote updates with current local records so pending/offline local records are never erased
+      if (!isMounted || !remoteData || activeUserIdRef.current !== userId) return;
+
+      const delSet = deletedIdsRef.current;
+      const dirtySet = dirtyIdsRef.current;
+
+      const nextIncomes = Array.isArray(remoteData.incomes)
+        ? reconcileRemoteList(remoteData.incomes, incomesRef.current, dirtySet, delSet)
+        : incomesRef.current;
+      const nextStudents = Array.isArray(remoteData.students)
+        ? reconcileRemoteList(remoteData.students, studentsRef.current, dirtySet, delSet)
+        : studentsRef.current;
+      const nextWithdrawals = Array.isArray(remoteData.withdrawals)
+        ? reconcileRemoteList(remoteData.withdrawals, withdrawalsRef.current, dirtySet, delSet)
+        : withdrawalsRef.current;
+      const nextJobs = (Array.isArray(remoteData.jobs) && remoteData.jobs.length > 0)
+        ? remoteData.jobs
+        : jobsRef.current;
+      const nextGoal = remoteData.monthlyGoal || monthlyGoalRef.current;
+
+      // Ignore self-echo when nothing actually changed
+      const incomingSignature = computeSyncSignature({
+        incomes: nextIncomes,
+        students: nextStudents,
+        withdrawals: nextWithdrawals,
+        jobs: nextJobs,
+        monthlyGoal: nextGoal
+      });
+      if (incomingSignature && incomingSignature === lastSyncedSignatureRef.current && dirtySet.size === 0) {
+        return;
+      }
+
+      lastSyncedSignatureRef.current = incomingSignature;
+
       if (Array.isArray(remoteData.incomes)) {
-        setIncomes((currentLocal) => {
-          const merged = mergeRecordsById(remoteData.incomes, currentLocal, deletedIds);
-          try {
-            localStorage.setItem('monthly_income_data', JSON.stringify(merged));
-          } catch (e) {}
-          return merged;
-        });
+        incomesRef.current = nextIncomes;
+        setIncomes(nextIncomes);
+        saveScopedKey(userId, 'incomes', nextIncomes);
       }
       if (Array.isArray(remoteData.students)) {
-        setStudents((currentLocal) => {
-          const merged = mergeRecordsById(remoteData.students, currentLocal, deletedIds);
-          try {
-            localStorage.setItem('monthly_income_students', JSON.stringify(merged));
-          } catch (e) {}
-          return merged;
-        });
+        studentsRef.current = nextStudents;
+        setStudents(nextStudents);
+        saveScopedKey(userId, 'students', nextStudents);
       }
       if (Array.isArray(remoteData.withdrawals)) {
-        setWithdrawals((currentLocal) => {
-          const merged = mergeRecordsById(remoteData.withdrawals, currentLocal, deletedIds);
-          try {
-            localStorage.setItem('monthly_income_withdrawals', JSON.stringify(merged));
-          } catch (e) {}
-          return merged;
-        });
+        withdrawalsRef.current = nextWithdrawals;
+        setWithdrawals(nextWithdrawals);
+        saveScopedKey(userId, 'withdrawals', nextWithdrawals);
       }
       if (Array.isArray(remoteData.jobs) && remoteData.jobs.length > 0) {
-        setJobs(remoteData.jobs);
-        try {
-          localStorage.setItem('monthly_income_jobs', JSON.stringify(remoteData.jobs));
-        } catch (e) {}
+        jobsRef.current = nextJobs;
+        setJobs(nextJobs);
+        saveScopedKey(userId, 'jobs', nextJobs);
       }
       if (remoteData.monthlyGoal) {
-        setMonthlyGoal(remoteData.monthlyGoal);
-        try {
-          localStorage.setItem('monthly_income_goal', String(remoteData.monthlyGoal));
-        } catch (e) {}
+        monthlyGoalRef.current = nextGoal;
+        setMonthlyGoal(nextGoal);
+        saveScopedKey(userId, 'goal', String(nextGoal));
       }
     });
 
@@ -498,34 +686,36 @@ export default function App() {
       isMounted = false;
       unsubscribeSupabase();
     };
-  }, [currentUser, cloudUser]);
+  }, [activeUserId, cloudSyncId]);
 
   // Explicit Manual Push: Push current device state to Cloud
   const handleManualPushToCloud = async () => {
-    setIsSyncing(true);
-    const syncId = getEffectiveUserId();
-    try {
-      await syncUserDataToSupabase(syncId, {
-        incomes,
-        jobs,
-        students,
-        withdrawals,
-        monthlyGoal,
-        currency: currency.code
-      }, currentUser?.email || cloudUser?.email || '');
+    const syncId = cloudSyncIdRef.current;
+    if (!syncId) {
+      showToast('أنت تستخدم حساباً محلياً غير مرتبط بالسحابة. سجل دخول بحساب Google أو بريد إلكتروني للمزامنة.', 'info');
+      return;
+    }
 
-      if (cloudUser) {
-        syncUserDataToCloud(cloudUser.uid, {
-          incomes,
-          jobs,
-          students,
-          withdrawals,
-          monthlyGoal,
-          currency: currency.code
-        }).catch(() => {});
+    setIsSyncing(true);
+    try {
+      const payload = {
+        incomes: incomesRef.current,
+        jobs: jobsRef.current,
+        students: studentsRef.current,
+        withdrawals: withdrawalsRef.current,
+        monthlyGoal: monthlyGoalRef.current,
+        currency: currency.code
+      };
+
+      await syncUserDataToSupabase(syncId, payload, activeUserIdRef.current);
+      dirtyIdsRef.current.clear();
+      lastSyncedSignatureRef.current = computeSyncSignature(payload);
+
+      if (cloudUser?.uid) {
+        syncUserDataToCloud(cloudUser.uid, payload).catch(() => {});
       }
 
-      showToast(`تم رفع ومزامنة كافة بيانات هذا الجهاز بنجاح (${incomes.length} إيراد، ${students.length} طالب، ${withdrawals.length} سحب) ⚡`, 'success');
+      showToast(`تم رفع ومزامنة كافة بيانات هذا الحساب بنجاح (${payload.incomes.length} إيراد، ${payload.students.length} طالب، ${payload.withdrawals.length} سحب) ⚡`, 'success');
     } catch (err) {
       console.error(err);
       showToast('حدث خطأ أثناء الرفع إلى السحابة: ' + (err.message || 'خطأ غير معروف'), 'error');
@@ -536,32 +726,53 @@ export default function App() {
 
   // Explicit Manual Pull: Fetch latest data from Cloud and update this device
   const handleManualPullFromCloud = async () => {
+    const syncId = cloudSyncIdRef.current;
+    const userId = activeUserIdRef.current;
+    if (!syncId || !userId) {
+      showToast('أنت تستخدم حساباً محلياً غير مرتبط بالسحابة.', 'info');
+      return;
+    }
+
     setIsSyncing(true);
-    const syncId = getEffectiveUserId();
     try {
       const remoteData = await fetchUserDataFromSupabase(syncId);
       if (remoteData) {
-        if (Array.isArray(remoteData.incomes)) {
-          setIncomes(remoteData.incomes);
-          localStorage.setItem('monthly_income_data', JSON.stringify(remoteData.incomes));
-        }
-        if (Array.isArray(remoteData.students)) {
-          setStudents(remoteData.students);
-          localStorage.setItem('monthly_income_students', JSON.stringify(remoteData.students));
-        }
-        if (Array.isArray(remoteData.withdrawals)) {
-          setWithdrawals(remoteData.withdrawals);
-          localStorage.setItem('monthly_income_withdrawals', JSON.stringify(remoteData.withdrawals));
-        }
-        if (Array.isArray(remoteData.jobs) && remoteData.jobs.length > 0) {
-          setJobs(remoteData.jobs);
-          localStorage.setItem('monthly_income_jobs', JSON.stringify(remoteData.jobs));
-        }
-        if (remoteData.monthlyGoal) {
-          setMonthlyGoal(remoteData.monthlyGoal);
-          localStorage.setItem('monthly_income_goal', String(remoteData.monthlyGoal));
-        }
-        showToast(`تم تحديث وجلب البيانات من السحابة بنجاح (${remoteData.incomes?.length || 0} إيراد، ${remoteData.students?.length || 0} طالب)! 🔄`, 'success');
+        const nextIncomes = Array.isArray(remoteData.incomes) ? remoteData.incomes : [];
+        const nextStudents = Array.isArray(remoteData.students) ? remoteData.students : [];
+        const nextWithdrawals = Array.isArray(remoteData.withdrawals) ? remoteData.withdrawals : [];
+        const nextJobs = (Array.isArray(remoteData.jobs) && remoteData.jobs.length > 0) ? remoteData.jobs : jobsRef.current;
+        const nextGoal = remoteData.monthlyGoal || monthlyGoalRef.current;
+
+        incomesRef.current = nextIncomes;
+        studentsRef.current = nextStudents;
+        withdrawalsRef.current = nextWithdrawals;
+        jobsRef.current = nextJobs;
+        monthlyGoalRef.current = nextGoal;
+        dirtyIdsRef.current.clear();
+        deletedIdsRef.current.clear();
+        saveScopedKey(userId, 'deletedIds', []);
+
+        setIncomes(nextIncomes);
+        setStudents(nextStudents);
+        setWithdrawals(nextWithdrawals);
+        setJobs(nextJobs);
+        setMonthlyGoal(nextGoal);
+
+        saveScopedKey(userId, 'incomes', nextIncomes);
+        saveScopedKey(userId, 'students', nextStudents);
+        saveScopedKey(userId, 'withdrawals', nextWithdrawals);
+        saveScopedKey(userId, 'jobs', nextJobs);
+        saveScopedKey(userId, 'goal', String(nextGoal));
+
+        lastSyncedSignatureRef.current = computeSyncSignature({
+          incomes: nextIncomes,
+          students: nextStudents,
+          withdrawals: nextWithdrawals,
+          jobs: nextJobs,
+          monthlyGoal: nextGoal
+        });
+
+        showToast(`تم تحديث وجلب البيانات من السحابة بنجاح (${nextIncomes.length} إيراد، ${nextStudents.length} طالب)! 🔄`, 'success');
       } else {
         showToast('لم يتم العثور على بيانات مخزنة في السحابة لهذا الحساب.', 'info');
       }
@@ -572,27 +783,6 @@ export default function App() {
       setIsSyncing(false);
     }
   };
-
-  // Local Storage Persistence (Safe local updates without blindly overwriting cloud on mount)
-  useEffect(() => {
-    localStorage.setItem('monthly_income_data', JSON.stringify(incomes));
-  }, [incomes]);
-
-  useEffect(() => {
-    localStorage.setItem('monthly_income_jobs', JSON.stringify(jobs));
-  }, [jobs]);
-
-  useEffect(() => {
-    localStorage.setItem('monthly_income_students', JSON.stringify(students));
-  }, [students]);
-
-  useEffect(() => {
-    localStorage.setItem('monthly_income_withdrawals', JSON.stringify(withdrawals));
-  }, [withdrawals]);
-
-  useEffect(() => {
-    localStorage.setItem('monthly_income_goal', String(monthlyGoal));
-  }, [monthlyGoal]);
 
   useEffect(() => {
     if (currentUser) {
@@ -717,11 +907,13 @@ export default function App() {
     return ARABIC_MONTHS[monthIndex] || '';
   }, [selectedMonth]);
 
-  // Income Operations
+  // Income Operations (StrictMode-safe, pure state updates, scoped persistence)
   const handleSaveIncome = (incomeData) => {
+    const userId = activeUserIdRef.current;
     const safeDate = normalizeDateString(incomeData.date) || new Date().toISOString().split('T')[0];
     const safeItem = {
       ...incomeData,
+      id: incomeData.id || createUniqueId('inc'),
       date: safeDate
     };
 
@@ -733,44 +925,40 @@ export default function App() {
       }
     }
 
-    let updatedList;
-    setIncomes((prev) => {
-      const existingIndex = prev.findIndex((i) => i.id === safeItem.id);
-      let updated;
-      if (existingIndex >= 0) {
-        updated = [...prev];
-        updated[existingIndex] = safeItem;
-      } else {
-        updated = [safeItem, ...prev];
-      }
-      updatedList = updated;
-      try {
-        localStorage.setItem('monthly_income_data', JSON.stringify(updated));
-      } catch (e) {}
-      return updated;
-    });
+    const prev = incomesRef.current;
+    const existingIndex = prev.findIndex((i) => i.id === safeItem.id);
+    const updated =
+      existingIndex >= 0
+        ? prev.map((item, idx) => (idx === existingIndex ? safeItem : item))
+        : [safeItem, ...prev];
 
-    if (updatedList) {
-      syncToAllBackends({ incomes: updatedList });
-    }
+    deletedIdsRef.current.delete(safeItem.id);
+    dirtyIdsRef.current.add(safeItem.id);
+    incomesRef.current = updated;
+    setIncomes(updated);
+    saveScopedKey(userId, 'incomes', updated);
+    saveScopedKey(userId, 'deletedIds', Array.from(deletedIdsRef.current).slice(-500));
 
+    syncToAllBackends({ incomes: updated }, [safeItem.id]);
     showToast(editingIncome ? 'تم حفظ التعديلات بنجاح' : 'تم تسجيل الدخل الجديد بنجاح!', 'success');
   };
 
   const handleDeleteIncome = (id) => {
-    const target = incomes.find((i) => i.id === id);
+    const target = incomesRef.current.find((i) => i.id === id);
     openConfirm({
       title: 'حذف بند الدخل',
       message: `هل أنت متأكد من حذف البند "${target?.title || ''}"؟`,
       confirmText: 'نعم، حذف',
       isDanger: true,
       onConfirm: () => {
-        setDeletedIds((prev) => new Set([...prev, id]));
-        const updated = incomes.filter((i) => i.id !== id);
+        const userId = activeUserIdRef.current;
+        deletedIdsRef.current.add(id);
+        dirtyIdsRef.current.delete(id);
+        const updated = incomesRef.current.filter((i) => i.id !== id);
+        incomesRef.current = updated;
         setIncomes(updated);
-        try {
-          localStorage.setItem('monthly_income_data', JSON.stringify(updated));
-        } catch (e) {}
+        saveScopedKey(userId, 'incomes', updated);
+        saveScopedKey(userId, 'deletedIds', Array.from(deletedIdsRef.current).slice(-500));
         syncToAllBackends({ incomes: updated });
         showToast('تم حذف البند بنجاح', 'info');
       }
@@ -778,8 +966,9 @@ export default function App() {
   };
 
   const handleToggleStatus = (id) => {
+    const userId = activeUserIdRef.current;
     let nextToastText = '';
-    const updated = incomes.map((item) => {
+    const updated = incomesRef.current.map((item) => {
       if (item.id === id) {
         const nextStatus = item.status === 'received' ? 'pending' : 'received';
         nextToastText = nextStatus === 'received'
@@ -790,55 +979,68 @@ export default function App() {
       return item;
     });
 
+    dirtyIdsRef.current.add(id);
+    incomesRef.current = updated;
     setIncomes(updated);
-    try {
-      localStorage.setItem('monthly_income_data', JSON.stringify(updated));
-    } catch (e) {}
-
-    syncToAllBackends({ incomes: updated });
+    saveScopedKey(userId, 'incomes', updated);
+    syncToAllBackends({ incomes: updated }, [id]);
 
     if (nextToastText) showToast(nextToastText, 'info');
   };
 
   // Student Operations
   const handleSaveStudent = (studentData) => {
-    let updatedList;
-    setStudents((prev) => {
-      const index = prev.findIndex((s) => s.id === studentData.id);
-      let updated;
-      if (index >= 0) {
-        updated = [...prev];
-        updated[index] = studentData;
-      } else {
-        updated = [...prev, studentData];
-      }
-      updatedList = updated;
-      try {
-        localStorage.setItem('monthly_income_students', JSON.stringify(updated));
-      } catch (e) {}
-      return updated;
-    });
+    const userId = activeUserIdRef.current;
+    const safeStudent = {
+      ...studentData,
+      id: studentData.id || createUniqueId('std')
+    };
+    const prev = studentsRef.current;
+    const index = prev.findIndex((s) => s.id === safeStudent.id);
+    const updated =
+      index >= 0
+        ? prev.map((s, idx) => (idx === index ? safeStudent : s))
+        : [...prev, safeStudent];
 
-    if (updatedList) {
-      syncToAllBackends({ students: updatedList });
-    }
+    deletedIdsRef.current.delete(safeStudent.id);
+    dirtyIdsRef.current.add(safeStudent.id);
+    studentsRef.current = updated;
+    setStudents(updated);
+    saveScopedKey(userId, 'students', updated);
+    saveScopedKey(userId, 'deletedIds', Array.from(deletedIdsRef.current).slice(-500));
+    syncToAllBackends({ students: updated }, [safeStudent.id]);
   };
 
   const handleDeleteStudent = (id) => {
-    setDeletedIds((prev) => new Set([...prev, id]));
-    const updated = students.filter((s) => s.id !== id);
+    const userId = activeUserIdRef.current;
+    deletedIdsRef.current.add(id);
+    dirtyIdsRef.current.delete(id);
+    const updated = studentsRef.current.filter((s) => s.id !== id);
+    studentsRef.current = updated;
     setStudents(updated);
-    try {
-      localStorage.setItem('monthly_income_students', JSON.stringify(updated));
-    } catch (e) {}
+    saveScopedKey(userId, 'students', updated);
+    saveScopedKey(userId, 'deletedIds', Array.from(deletedIdsRef.current).slice(-500));
     syncToAllBackends({ students: updated });
     showToast('تم حذف الطالب بنجاح', 'info');
   };
 
-  // Fast One-Click Student Payment Recording
+  // Fast One-Click Student Payment Recording (Idempotent: prevents double-tap duplicates)
   const handleRecordStudentPayment = (student) => {
+    const userId = activeUserIdRef.current;
+    const normSelected = normalizeDateString(selectedMonth);
+    const alreadyPaid = incomesRef.current.some(
+      (inc) =>
+        inc.studentId === student.id &&
+        inc.status === 'received' &&
+        normalizeDateString(inc.date).startsWith(normSelected)
+    );
+    if (alreadyPaid) {
+      showToast(`تم تسجيل سداد اشتراك الطالب "${student.name}" لهذا الشهر بالفعل.`, 'info');
+      return false;
+    }
+
     const newIncome = {
-      id: `inc-${Date.now()}`,
+      id: createUniqueId('inc'),
       jobId: 'job-online',
       studentId: student.id,
       studentName: student.name,
@@ -852,78 +1054,68 @@ export default function App() {
       notes: `تم السداد لمرحلة ${student.grade}`
     };
 
-    let updatedList;
-    setIncomes((prev) => {
-      const updated = [newIncome, ...prev];
-      updatedList = updated;
-      try {
-        localStorage.setItem('monthly_income_data', JSON.stringify(updated));
-      } catch (e) {}
-      return updated;
-    });
-
-    if (updatedList) {
-      syncToAllBackends({ incomes: updatedList });
-    }
+    const updated = [newIncome, ...incomesRef.current];
+    dirtyIdsRef.current.add(newIncome.id);
+    incomesRef.current = updated;
+    setIncomes(updated);
+    saveScopedKey(userId, 'incomes', updated);
+    syncToAllBackends({ incomes: updated }, [newIncome.id]);
+    return true;
   };
 
   // Job Operations
   const handleSaveJob = (jobData) => {
-    let isNew = false;
-    let updatedList;
-    setJobs((prev) => {
-      const index = prev.findIndex((j) => j.id === jobData.id);
-      let updated;
-      if (index >= 0) {
-        updated = [...prev];
-        updated[index] = jobData;
-      } else {
-        isNew = true;
-        updated = [...prev, jobData];
-      }
-      updatedList = updated;
-      try {
-        localStorage.setItem('monthly_income_jobs', JSON.stringify(updated));
-      } catch (e) {}
-      return updated;
-    });
+    const userId = activeUserIdRef.current;
+    const prevJobs = jobsRef.current;
+    const safeJob = {
+      ...jobData,
+      id: jobData.id || createUniqueId('job')
+    };
+    const index = prevJobs.findIndex((j) => j.id === safeJob.id);
+    const isNew = index < 0;
+    const updatedJobs =
+      index >= 0
+        ? prevJobs.map((j, idx) => (idx === index ? safeJob : j))
+        : [...prevJobs, safeJob];
 
-    if (updatedList) {
-      syncToAllBackends({ jobs: updatedList });
-    }
+    jobsRef.current = updatedJobs;
+    setJobs(updatedJobs);
+    saveScopedKey(userId, 'jobs', updatedJobs);
 
-    // If new job created with default amount > 0, create its initial income record for the current month!
-    if (isNew && jobData.defaultAmount > 0) {
+    // If new job created with default amount > 0, create its initial income record in a single combined sync!
+    if (isNew && safeJob.defaultAmount > 0) {
       const today = new Date().toISOString().split('T')[0];
       const incomeDate = today.startsWith(selectedMonth) ? today : `${selectedMonth}-01`;
       const newIncome = {
-        id: `inc-${Date.now()}`,
-        title: `${jobData.title} - ${currentMonthName}`,
-        amount: Number(jobData.defaultAmount),
-        category: jobData.category || 'salary',
-        jobId: jobData.id,
+        id: createUniqueId('inc'),
+        title: `${safeJob.title} - ${currentMonthName}`,
+        amount: Number(safeJob.defaultAmount),
+        category: safeJob.category || 'salary',
+        jobId: safeJob.id,
         date: incomeDate,
         status: 'pending',
-        client: jobData.title,
-        notes: jobData.description || 'دخل مسجل لجهة العمل'
+        client: safeJob.title,
+        notes: safeJob.description || 'دخل مسجل لجهة العمل'
       };
 
-      setIncomes((prev) => {
-        const updatedIncomes = [newIncome, ...prev];
-        try {
-          localStorage.setItem('monthly_income_data', JSON.stringify(updatedIncomes));
-        } catch (e) {}
-        syncToAllBackends({ incomes: updatedIncomes });
-        return updatedIncomes;
-      });
+      const updatedIncomes = [newIncome, ...incomesRef.current];
+      dirtyIdsRef.current.add(newIncome.id);
+      incomesRef.current = updatedIncomes;
+      setIncomes(updatedIncomes);
+      saveScopedKey(userId, 'incomes', updatedIncomes);
+      syncToAllBackends({ jobs: updatedJobs, incomes: updatedIncomes }, [newIncome.id]);
+    } else {
+      syncToAllBackends({ jobs: updatedJobs });
     }
   };
 
   // Withdrawal Operations (سحب المبالغ والمصروفات)
   const handleSaveWithdrawal = (withdrawalData) => {
+    const userId = activeUserIdRef.current;
     const safeDate = normalizeDateString(withdrawalData.date) || new Date().toISOString().split('T')[0];
     const safeItem = {
       ...withdrawalData,
+      id: withdrawalData.id || createUniqueId('wth'),
       date: safeDate
     };
 
@@ -935,26 +1127,20 @@ export default function App() {
       }
     }
 
-    let updatedList;
-    setWithdrawals((prev) => {
-      const existingIndex = prev.findIndex((w) => w.id === safeItem.id);
-      let updated;
-      if (existingIndex >= 0) {
-        updated = [...prev];
-        updated[existingIndex] = safeItem;
-      } else {
-        updated = [safeItem, ...prev];
-      }
-      updatedList = updated;
-      try {
-        localStorage.setItem('monthly_income_withdrawals', JSON.stringify(updated));
-      } catch (e) {}
-      return updated;
-    });
+    const prev = withdrawalsRef.current;
+    const existingIndex = prev.findIndex((w) => w.id === safeItem.id);
+    const updated =
+      existingIndex >= 0
+        ? prev.map((w, idx) => (idx === existingIndex ? safeItem : w))
+        : [safeItem, ...prev];
 
-    if (updatedList) {
-      syncToAllBackends({ withdrawals: updatedList });
-    }
+    deletedIdsRef.current.delete(safeItem.id);
+    dirtyIdsRef.current.add(safeItem.id);
+    withdrawalsRef.current = updated;
+    setWithdrawals(updated);
+    saveScopedKey(userId, 'withdrawals', updated);
+    saveScopedKey(userId, 'deletedIds', Array.from(deletedIdsRef.current).slice(-500));
+    syncToAllBackends({ withdrawals: updated }, [safeItem.id]);
 
     setIsWithdrawalModalOpen(false);
     showToast(
@@ -964,12 +1150,14 @@ export default function App() {
   };
 
   const handleDeleteWithdrawal = (id) => {
-    setDeletedIds((prev) => new Set([...prev, id]));
-    const updated = withdrawals.filter((w) => w.id !== id);
+    const userId = activeUserIdRef.current;
+    deletedIdsRef.current.add(id);
+    dirtyIdsRef.current.delete(id);
+    const updated = withdrawalsRef.current.filter((w) => w.id !== id);
+    withdrawalsRef.current = updated;
     setWithdrawals(updated);
-    try {
-      localStorage.setItem('monthly_income_withdrawals', JSON.stringify(updated));
-    } catch (e) {}
+    saveScopedKey(userId, 'withdrawals', updated);
+    saveScopedKey(userId, 'deletedIds', Array.from(deletedIdsRef.current).slice(-500));
     syncToAllBackends({ withdrawals: updated });
     showToast('تم حذف عملية السحب بنجاح', 'info');
   };
@@ -980,7 +1168,7 @@ export default function App() {
     setIsIncomeModalOpen(true);
   };
 
-  // Logout Handler
+  // Logout Handler (Wipes active session & in-memory state cleanly to prevent cross-account leaks)
   const handleLogout = () => {
     setIsAuthModalOpen(false);
     setIsFirebaseModalOpen(false);
@@ -1007,6 +1195,23 @@ export default function App() {
             await signOut(auth);
           } catch (e) {}
         }
+
+        // Clear legacy global keys as well so next login cannot inherit anything stale
+        clearLegacyGlobalDataKeys();
+        incomesRef.current = [];
+        studentsRef.current = [];
+        withdrawalsRef.current = [];
+        jobsRef.current = DEFAULT_JOBS;
+        monthlyGoalRef.current = 35000;
+        deletedIdsRef.current = new Set();
+        dirtyIdsRef.current = new Set();
+        lastSyncedSignatureRef.current = '';
+
+        setIncomes([]);
+        setStudents([]);
+        setWithdrawals([]);
+        setJobs(DEFAULT_JOBS);
+        setMonthlyGoal(35000);
         setCloudUser(null);
         setCurrentUser(null);
         try {
@@ -1357,10 +1562,10 @@ export default function App() {
         onClose={() => setIsGoalModalOpen(false)}
         currentGoal={monthlyGoal}
         onSaveGoal={(goal) => {
+          const userId = activeUserIdRef.current;
+          monthlyGoalRef.current = goal;
           setMonthlyGoal(goal);
-          try {
-            localStorage.setItem('monthly_income_goal', String(goal));
-          } catch (e) {}
+          saveScopedKey(userId, 'goal', String(goal));
           syncToAllBackends({ monthlyGoal: goal });
           showToast('تم حفظ وتحديث الهدف الشهري!', 'success');
         }}
@@ -1376,46 +1581,59 @@ export default function App() {
         jobs={jobs}
         monthlyGoal={monthlyGoal}
         onImportData={(data) => {
+          const userId = activeUserIdRef.current;
           if (Array.isArray(data)) {
+            incomesRef.current = data;
             setIncomes(data);
-            localStorage.setItem('monthly_income_data', JSON.stringify(data));
+            saveScopedKey(userId, 'incomes', data);
             syncToAllBackends({ incomes: data });
           } else if (data && typeof data === 'object') {
             if (Array.isArray(data.incomes)) {
+              incomesRef.current = data.incomes;
               setIncomes(data.incomes);
-              localStorage.setItem('monthly_income_data', JSON.stringify(data.incomes));
+              saveScopedKey(userId, 'incomes', data.incomes);
             }
             if (Array.isArray(data.students)) {
+              studentsRef.current = data.students;
               setStudents(data.students);
-              localStorage.setItem('monthly_income_students', JSON.stringify(data.students));
+              saveScopedKey(userId, 'students', data.students);
             }
             if (Array.isArray(data.withdrawals)) {
+              withdrawalsRef.current = data.withdrawals;
               setWithdrawals(data.withdrawals);
-              localStorage.setItem('monthly_income_withdrawals', JSON.stringify(data.withdrawals));
+              saveScopedKey(userId, 'withdrawals', data.withdrawals);
             }
             if (Array.isArray(data.jobs) && data.jobs.length > 0) {
+              jobsRef.current = data.jobs;
               setJobs(data.jobs);
-              localStorage.setItem('monthly_income_jobs', JSON.stringify(data.jobs));
+              saveScopedKey(userId, 'jobs', data.jobs);
             }
             if (data.monthlyGoal) {
+              monthlyGoalRef.current = data.monthlyGoal;
               setMonthlyGoal(data.monthlyGoal);
+              saveScopedKey(userId, 'goal', String(data.monthlyGoal));
             }
             syncToAllBackends({
-              incomes: data.incomes || [],
-              students: data.students || [],
-              withdrawals: data.withdrawals || [],
-              jobs: data.jobs || jobs,
-              monthlyGoal: data.monthlyGoal || monthlyGoal
+              incomes: data.incomes || incomesRef.current,
+              students: data.students || studentsRef.current,
+              withdrawals: data.withdrawals || withdrawalsRef.current,
+              jobs: data.jobs || jobsRef.current,
+              monthlyGoal: data.monthlyGoal || monthlyGoalRef.current
             });
           }
         }}
         onResetToSample={() => {
+          const userId = activeUserIdRef.current;
+          incomesRef.current = [];
+          studentsRef.current = [];
+          withdrawalsRef.current = [];
           setIncomes([]);
           setStudents([]);
           setWithdrawals([]);
-          localStorage.removeItem('monthly_income_data');
-          localStorage.removeItem('monthly_income_students');
-          localStorage.removeItem('monthly_income_withdrawals');
+          saveScopedKey(userId, 'incomes', []);
+          saveScopedKey(userId, 'students', []);
+          saveScopedKey(userId, 'withdrawals', []);
+          syncToAllBackends({ incomes: [], students: [], withdrawals: [] });
           showToast('تم مسح وتصفير كافة البيانات بنجاح', 'info');
         }}
         currency={currency}

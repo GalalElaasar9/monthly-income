@@ -1,4 +1,4 @@
-import React, { useState, useEffect } from 'react';
+import React, { useState, useEffect, useRef } from 'react';
 import { X, Briefcase, Save } from 'lucide-react';
 import ModalWrapper from './ModalWrapper';
 import { parseNumberInput } from '../constants';
@@ -17,9 +17,11 @@ export default function JobModal({
   const [description, setDescription] = useState('');
   const [icon, setIcon] = useState('Briefcase');
   const [color, setColor] = useState('#10b981');
+  const submittingRef = useRef(false);
 
   useEffect(() => {
     if (!isOpen) return;
+    submittingRef.current = false;
     if (editingJob) {
       setTitle(editingJob.title || '');
       setType(editingJob.type || 'fixed');
@@ -39,11 +41,13 @@ export default function JobModal({
 
   const handleSubmit = (e) => {
     e.preventDefault();
+    if (submittingRef.current) return;
     if (!title.trim()) {
       showToast('يرجى إدخال اسم العمل أو الجهة', 'error');
       return;
     }
 
+    submittingRef.current = true;
     let resolvedCategory = editingJob?.category;
     if (!resolvedCategory) {
       if (type === 'students') resolvedCategory = 'students';
@@ -54,8 +58,15 @@ export default function JobModal({
       else resolvedCategory = 'salary';
     }
 
+    const uniqueId =
+      editingJob
+        ? editingJob.id
+        : (typeof crypto !== 'undefined' && typeof crypto.randomUUID === 'function'
+            ? `job-${crypto.randomUUID()}`
+            : `job-${Date.now()}-${Math.random().toString(36).slice(2, 7)}`);
+
     onSaveJob({
-      id: editingJob ? editingJob.id : `job-${Date.now()}`,
+      id: uniqueId,
       title: title.trim(),
       type,
       defaultAmount: parseNumberInput(defaultAmount) || 0,
