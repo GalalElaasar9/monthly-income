@@ -313,6 +313,29 @@ export default function App() {
   const monthlyGoalRef = useRef(monthlyGoal);
   monthlyGoalRef.current = monthlyGoal;
 
+  // 8. Selected Month (YYYY-MM) - Defaults to the user's current month
+  const [selectedMonth, setSelectedMonth] = useState(() => {
+    try {
+      const now = new Date();
+      return `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, '0')}`;
+    } catch {
+      return '2026-12';
+    }
+  });
+
+  // 9. Fixed Currency: Egyptian Pound (ج.م)
+  const currency = DEFAULT_CURRENCY;
+
+  // 10. Dark Mode State
+  const [darkMode, setDarkMode] = useState(() => {
+    try {
+      const saved = localStorage.getItem('monthly_income_dark_mode');
+      return saved !== null ? JSON.parse(saved) : false;
+    } catch (e) {
+      return false;
+    }
+  });
+
   // Active Navigation Tab: 'incomes' | 'withdrawals'
   const [activeTab, setActiveTab] = useState(() => {
     try {
