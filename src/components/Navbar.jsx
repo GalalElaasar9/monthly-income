@@ -50,6 +50,7 @@ export default function Navbar({
   const [pickerYear, setPickerYear] = useState(year);
   const popoverRef = useRef(null);
   const buttonRef = useRef(null);
+  const mobileMonthButtonRef = useRef(null);
 
   // Mobile Hamburger Menu Popover state
   const [isMobileMenuOpen, setIsMobileMenuOpen] = useState(false);
@@ -69,8 +70,8 @@ export default function Navbar({
         isPickerOpen &&
         popoverRef.current &&
         !popoverRef.current.contains(e.target) &&
-        buttonRef.current &&
-        !buttonRef.current.contains(e.target)
+        !(buttonRef.current && buttonRef.current.contains(e.target)) &&
+        !(mobileMonthButtonRef.current && mobileMonthButtonRef.current.contains(e.target))
       ) {
         setIsPickerOpen(false);
       }
@@ -80,8 +81,7 @@ export default function Navbar({
         isMobileMenuOpen &&
         mobileMenuRef.current &&
         !mobileMenuRef.current.contains(e.target) &&
-        mobileMenuButtonRef.current &&
-        !mobileMenuButtonRef.current.contains(e.target)
+        !(mobileMenuButtonRef.current && mobileMenuButtonRef.current.contains(e.target))
       ) {
         setIsMobileMenuOpen(false);
       }
@@ -121,29 +121,29 @@ export default function Navbar({
 
   return (
     <header className="sticky top-0 z-30 bg-white/95 dark:bg-slate-900/95 backdrop-blur-md border-b border-slate-200/80 dark:border-slate-800 transition-colors duration-300">
-      <div className="max-w-[1550px] w-full mx-auto px-3 sm:px-6 lg:px-8">
-        <div className="flex items-center justify-between h-16 sm:h-20 gap-3">
+      <div className="max-w-[1550px] w-full mx-auto px-3 sm:px-6 lg:px-8 relative">
+        <div className="flex items-center justify-between h-16 sm:h-20 gap-2 sm:gap-3">
           
           {/* Logo (Side - Start in RTL) */}
-          <div className="flex items-center gap-2.5 sm:gap-3 shrink-0">
+          <div className="flex items-center gap-2 sm:gap-3 shrink-0">
             <div className="w-9 h-9 sm:w-11 sm:h-11 rounded-2xl bg-gradient-to-tr from-emerald-600 via-emerald-500 to-teal-400 flex items-center justify-center text-white shadow-md shadow-emerald-500/20">
               <Wallet className="w-5 h-5 sm:w-6 sm:h-6" />
             </div>
             <div>
               <h1 className="text-base sm:text-xl font-black tracking-tight text-slate-900 dark:text-white">
-                مدخولي
+                رصيدي
               </h1>
             </div>
           </div>
 
           {/* Desktop & Tablet Actions (Hidden on Mobile < sm) */}
-          <div className="hidden sm:flex items-center gap-2 sm:gap-2.5 shrink-0">
+          <div className="hidden sm:flex items-center gap-1.5 md:gap-2.5 shrink-0">
             
             {/* Primary Action Button: Context-aware */}
             {activeTab !== 'withdrawals' && (
               <button
                 onClick={onOpenAddModal}
-                className="flex items-center gap-1.5 bg-gradient-to-r from-emerald-600 to-teal-500 hover:from-emerald-500 hover:to-teal-400 text-white font-bold text-xs sm:text-sm px-3.5 sm:px-4 py-2 sm:py-2.5 rounded-xl shadow-md shadow-emerald-500/20 hover:shadow-lg transition-all duration-200 transform active:scale-95 shrink-0"
+                className="flex items-center gap-1.5 bg-gradient-to-r from-emerald-600 to-teal-500 hover:from-emerald-500 hover:to-teal-400 text-white font-bold text-xs sm:text-sm px-3 lg:px-4 py-2 sm:py-2.5 rounded-xl shadow-md shadow-emerald-500/20 hover:shadow-lg transition-all duration-200 transform active:scale-95 shrink-0"
               >
                 <Plus className="w-4 h-4" />
                 <span>تسجيل دخل</span>
@@ -153,7 +153,7 @@ export default function Navbar({
             {/* Cloud Auto-Sync Indicator & Button */}
             <button
               onClick={onOpenCloudSync}
-              className={`flex items-center gap-2 px-3 py-2 sm:py-2.5 rounded-xl border text-xs font-bold transition-all duration-200 active:scale-95 shadow-sm ${
+              className={`flex items-center gap-1.5 sm:gap-2 px-2.5 lg:px-3 py-2 sm:py-2.5 rounded-xl border text-xs font-bold transition-all duration-200 active:scale-95 shadow-sm ${
                 currentUser?.isLocalOnly
                   ? 'bg-amber-50 dark:bg-amber-950/40 border-amber-300 dark:border-amber-700/80 text-amber-800 dark:text-amber-300 hover:bg-amber-100'
                   : 'bg-emerald-50 dark:bg-emerald-950/60 border-emerald-300 dark:border-emerald-700/80 text-emerald-800 dark:text-emerald-300 hover:bg-emerald-100 dark:hover:bg-emerald-900/40'
@@ -165,7 +165,7 @@ export default function Navbar({
               }
             >
               <Cloud className={`w-4 h-4 ${isSyncing ? 'animate-bounce text-emerald-500' : currentUser?.isLocalOnly ? 'text-amber-600 dark:text-amber-400' : 'text-emerald-600 dark:text-emerald-400'}`} />
-              <span className="hidden md:inline">
+              <span className="inline whitespace-nowrap">
                 {currentUser?.isLocalOnly
                   ? 'حساب محلي'
                   : (isSyncing ? 'مزامنة فورية...' : 'متزامن لحظياً ⚡')}
@@ -173,12 +173,13 @@ export default function Navbar({
               <span className={`w-2 h-2 rounded-full ${currentUser?.isLocalOnly ? 'bg-amber-500' : 'bg-emerald-500 ring-2 ring-emerald-500/30 animate-pulse'}`} />
             </button>
 
-            {/* Calendar Icon Button & Popover */}
-            <div className="relative">
+            {/* Calendar Icon Button (Triggers Shared Responsive Month Picker) */}
+            <div>
               <button
                 ref={buttonRef}
+                type="button"
                 onClick={() => setIsPickerOpen(!isPickerOpen)}
-                className={`flex items-center gap-1.5 px-3 py-2 sm:py-2.5 rounded-xl border transition-all duration-200 active:scale-95 shadow-sm ${
+                className={`flex items-center gap-1.5 px-2.5 lg:px-3 py-2 sm:py-2.5 rounded-xl border transition-all duration-200 active:scale-95 shadow-sm ${
                   isPickerOpen
                     ? 'bg-emerald-50 dark:bg-emerald-950/60 border-emerald-500 text-emerald-700 dark:text-emerald-300 ring-2 ring-emerald-500/30'
                     : 'bg-slate-100 dark:bg-slate-800 border-slate-200/80 dark:border-slate-700/80 text-slate-700 dark:text-slate-200 hover:bg-slate-200 dark:hover:bg-slate-700'
@@ -190,92 +191,16 @@ export default function Navbar({
                   {ARABIC_MONTHS[monthIndex]} {year}
                 </span>
               </button>
-
-              {/* Month Picker Dropdown Popover */}
-              {isPickerOpen && (
-                <div
-                  ref={popoverRef}
-                  className="absolute left-0 mt-2 w-72 sm:w-80 max-w-[calc(100vw-2rem)] bg-white dark:bg-slate-900 rounded-3xl border border-slate-200 dark:border-slate-800 shadow-2xl p-4 z-50 animate-in fade-in zoom-in-95 duration-200"
-                >
-                  {/* Year Navigator */}
-                  <div className="flex items-center justify-between mb-4 pb-3 border-b border-slate-100 dark:border-slate-800">
-                    <button
-                      type="button"
-                      onClick={() => setPickerYear(pickerYear - 1)}
-                      className="p-1.5 rounded-xl hover:bg-slate-100 dark:hover:bg-slate-800 text-slate-600 dark:text-slate-300 transition active:scale-90"
-                      title="السنة السابقة"
-                    >
-                      <ChevronRight className="w-4 h-4" />
-                    </button>
-
-                    <div className="text-sm font-extrabold text-slate-900 dark:text-white flex items-center gap-1.5">
-                      <Calendar className="w-4 h-4 text-emerald-500" />
-                      <span>سنة {pickerYear}</span>
-                    </div>
-
-                    <button
-                      type="button"
-                      onClick={() => setPickerYear(pickerYear + 1)}
-                      className="p-1.5 rounded-xl hover:bg-slate-100 dark:hover:bg-slate-800 text-slate-600 dark:text-slate-300 transition active:scale-90"
-                      title="السنة القادمة"
-                    >
-                      <ChevronLeft className="w-4 h-4" />
-                    </button>
-                  </div>
-
-                  {/* 12 Months Grid */}
-                  <div className="grid grid-cols-3 gap-2 mb-3">
-                    {ARABIC_MONTHS.map((monthName, idx) => {
-                      const isCurrentActive =
-                        pickerYear === year && idx === monthIndex;
-
-                      return (
-                        <button
-                          key={idx}
-                          type="button"
-                          onClick={() => handleSelectMonth(pickerYear, idx)}
-                          className={`py-2 px-1.5 rounded-xl text-xs font-bold transition-all duration-200 active:scale-95 text-center ${
-                            isCurrentActive
-                              ? 'bg-gradient-to-r from-emerald-600 to-teal-500 text-white shadow-md shadow-emerald-500/25'
-                              : 'text-slate-700 dark:text-slate-300 bg-slate-50 dark:bg-slate-800/60 hover:bg-emerald-50 hover:text-emerald-700 dark:hover:bg-emerald-950/40 dark:hover:text-emerald-300 border border-slate-200/50 dark:border-slate-700/50'
-                          }`}
-                        >
-                          {monthName}
-                        </button>
-                      );
-                    })}
-                  </div>
-
-                  {/* Quick Action: Current Month Shortcut */}
-                  <div className="pt-2.5 border-t border-slate-100 dark:border-slate-800 flex items-center justify-between text-xs">
-                    <button
-                      type="button"
-                      onClick={handleJumpToCurrentMonth}
-                      className="text-[11px] font-bold text-emerald-600 dark:text-emerald-400 hover:underline"
-                    >
-                      الشهر الحالي (اليوم)
-                    </button>
-
-                    <button
-                      type="button"
-                      onClick={() => setIsPickerOpen(false)}
-                      className="text-[11px] text-slate-400 hover:text-slate-600 dark:hover:text-slate-200 font-medium"
-                    >
-                      إغلاق
-                    </button>
-                  </div>
-                </div>
-              )}
             </div>
 
-            {/* Install PWA App Button */}
+            {/* Install PWA App Button (Hidden across all screens per user request) */}
             <button
               onClick={onOpenInstallModal}
-              className="flex items-center gap-1.5 px-3 py-2 sm:py-2.5 rounded-xl border border-emerald-300 dark:border-emerald-700/80 bg-emerald-50/70 dark:bg-emerald-950/40 text-emerald-800 dark:text-emerald-300 hover:bg-emerald-100 dark:hover:bg-emerald-900/50 transition active:scale-95 text-xs font-bold shadow-sm"
+              className="hidden items-center gap-1.5 px-3 py-2 sm:py-2.5 rounded-xl border border-emerald-300 dark:border-emerald-700/80 bg-emerald-50/70 dark:bg-emerald-950/40 text-emerald-800 dark:text-emerald-300 hover:bg-emerald-100 dark:hover:bg-emerald-900/50 transition active:scale-95 text-xs font-bold shadow-sm"
               title="تثبيت التطبيق على الموبايل"
             >
               <Smartphone className="w-4 h-4 text-emerald-600 dark:text-emerald-400" />
-              <span className="hidden xl:inline">تطبيق الموبايل</span>
+              <span>تطبيق الموبايل</span>
             </button>
 
             {/* Dark Mode Toggle */}
@@ -307,14 +232,14 @@ export default function Navbar({
 
           </div>
 
-          {/* Mobile Actions: Only Primary CTA + Hamburger Bars (Ultra Clean & Spacious) */}
-          <div className="flex sm:hidden items-center gap-2 shrink-0">
+          {/* Mobile Actions: Primary CTA + Direct Month Picker + Cloud Sync + Hamburger Menu */}
+          <div className="flex sm:hidden items-center gap-1.5 shrink-0">
             
             {/* Quick Context CTA */}
             {activeTab === 'withdrawals' ? (
               <button
                 onClick={onOpenAddWithdrawal}
-                className="flex items-center gap-1 bg-gradient-to-r from-rose-600 to-rose-500 hover:from-rose-500 hover:to-rose-400 text-white font-bold text-xs px-2.5 py-1.5 rounded-xl shadow-md shadow-rose-500/20 active:scale-95"
+                className="flex items-center gap-1 bg-gradient-to-r from-rose-600 to-rose-500 hover:from-rose-500 hover:to-rose-400 text-white font-bold text-[11px] px-2.5 py-1.5 rounded-xl shadow-md shadow-rose-500/20 active:scale-95"
               >
                 <Plus className="w-3.5 h-3.5" />
                 <span>سحب</span>
@@ -322,20 +247,43 @@ export default function Navbar({
             ) : (
               <button
                 onClick={onOpenAddModal}
-                className="flex items-center gap-1 bg-gradient-to-r from-emerald-600 to-teal-500 hover:from-emerald-500 hover:to-teal-400 text-white font-bold text-xs px-2.5 py-1.5 rounded-xl shadow-md shadow-emerald-500/20 active:scale-95"
+                className="flex items-center gap-1 bg-gradient-to-r from-emerald-600 to-teal-500 hover:from-emerald-500 hover:to-teal-400 text-white font-bold text-[11px] px-2.5 py-1.5 rounded-xl shadow-md shadow-emerald-500/20 active:scale-95"
               >
                 <Plus className="w-3.5 h-3.5" />
                 <span>دخل</span>
               </button>
             )}
 
+            {/* Direct Mobile Month Picker Trigger */}
+            <button
+              ref={mobileMonthButtonRef}
+              type="button"
+              onClick={() => {
+                setIsMobileMenuOpen(false);
+                setIsPickerOpen((prev) => !prev);
+              }}
+              className={`flex items-center gap-1 px-2 py-1.5 rounded-xl border text-[11px] font-bold transition-all active:scale-95 ${
+                isPickerOpen
+                  ? 'bg-emerald-50 dark:bg-emerald-950/60 border-emerald-500 text-emerald-700 dark:text-emerald-300'
+                  : 'bg-slate-100 dark:bg-slate-800 border-slate-200/80 dark:border-slate-700/80 text-slate-700 dark:text-slate-200'
+              }`}
+              title="تغيير الشهر المعروض"
+            >
+              <Calendar className="w-3.5 h-3.5 text-emerald-600 dark:text-emerald-400 shrink-0" />
+              <span className="whitespace-nowrap">{ARABIC_MONTHS[monthIndex]}</span>
+            </button>
+
             {/* Quick Cloud Sync CTA */}
             <button
               onClick={onOpenCloudSync}
-              className="p-1.5 rounded-xl border transition-all duration-200 active:scale-95 bg-emerald-50 dark:bg-emerald-950/60 border-emerald-300 dark:border-emerald-700/80 text-emerald-700 dark:text-emerald-300"
-              title="المزامنة الفورية مفعلة (Supabase Realtime)"
+              className={`p-1.5 rounded-xl border transition-all duration-200 active:scale-95 ${
+                currentUser?.isLocalOnly
+                  ? 'bg-amber-50 dark:bg-amber-950/40 border-amber-300 dark:border-amber-700/80 text-amber-700 dark:text-amber-300'
+                  : 'bg-emerald-50 dark:bg-emerald-950/60 border-emerald-300 dark:border-emerald-700/80 text-emerald-700 dark:text-emerald-300'
+              }`}
+              title={currentUser?.isLocalOnly ? 'حساب محلي' : 'متزامن لحظياً ⚡'}
             >
-              <Cloud className={`w-4 h-4 ${isSyncing ? 'animate-bounce text-emerald-500' : 'text-emerald-600 dark:text-emerald-400'}`} />
+              <Cloud className={`w-4 h-4 ${isSyncing ? 'animate-bounce text-emerald-500' : currentUser?.isLocalOnly ? 'text-amber-600 dark:text-amber-400' : 'text-emerald-600 dark:text-emerald-400'}`} />
             </button>
 
             {/* Hamburger Bars Menu Trigger */}
@@ -403,7 +351,7 @@ export default function Navbar({
                     </button>
                   </div>
 
-                  {/* Install PWA Item */}
+                  {/* Install PWA Item (Hidden across all screens per user request) */}
                   <button
                     onClick={() => {
                       setIsMobileMenuOpen(false);
@@ -413,7 +361,7 @@ export default function Navbar({
                         onOpenInstallModal();
                       }
                     }}
-                    className="w-full flex items-center justify-between p-2.5 rounded-2xl bg-gradient-to-r from-emerald-500/15 via-teal-500/10 to-emerald-500/10 border border-emerald-500/30 text-right transition hover:bg-emerald-500/20 active:scale-[0.98] mb-1"
+                    className="hidden w-full items-center justify-between p-2.5 rounded-2xl bg-gradient-to-r from-emerald-500/15 via-teal-500/10 to-emerald-500/10 border border-emerald-500/30 text-right transition hover:bg-emerald-500/20 active:scale-[0.98] mb-1"
                   >
                     <div className="flex items-center gap-2.5">
                       <div className="w-8 h-8 rounded-xl bg-gradient-to-tr from-emerald-600 to-teal-500 text-white flex items-center justify-center shadow-md shadow-emerald-500/20 shrink-0">
@@ -433,8 +381,10 @@ export default function Navbar({
                     </span>
                   </button>
 
-                  {/* Active Month Item (Opens Calendar Picker) */}
+                  {/* Active Month Item (Opens Shared Responsive Calendar Picker) */}
                   <button
+                    type="button"
+                    onMouseDown={(e) => e.stopPropagation()}
                     onClick={() => {
                       setIsMobileMenuOpen(false);
                       setIsPickerOpen(true);
@@ -510,12 +460,18 @@ export default function Navbar({
                           المزامنة التلقائية
                         </span>
                         <span className="text-[10px] text-emerald-600 dark:text-emerald-400 block font-normal">
-                          {cloudUser ? 'مفعلة وتتزامن مع كافة الأجهزة' : 'غير متصل (انقر للربط)'}
+                          {currentUser?.isLocalOnly
+                            ? 'حساب محلي (بدون سحابة)'
+                            : (cloudUser || currentUser?.email ? 'مفعلة وتتزامن لحظياً مع كافة الأجهزة' : 'غير متصل (انقر للربط)')}
                         </span>
                       </div>
                     </div>
-                    <span className="text-[10px] font-bold px-2 py-0.5 rounded-full bg-emerald-100 dark:bg-emerald-900/60 text-emerald-800 dark:text-emerald-200">
-                      {isSyncing ? 'جارٍ...' : (cloudUser ? '🟢 متزامن' : '⚠️ ربط')}
+                    <span className={`text-[10px] font-bold px-2 py-0.5 rounded-full ${
+                      currentUser?.isLocalOnly
+                        ? 'bg-amber-100 dark:bg-amber-900/60 text-amber-800 dark:text-amber-200'
+                        : 'bg-emerald-100 dark:bg-emerald-900/60 text-emerald-800 dark:text-emerald-200'
+                    }`}>
+                      {currentUser?.isLocalOnly ? 'محلي' : (isSyncing ? 'جارٍ...' : '🟢 متزامن')}
                     </span>
                   </button>
 
@@ -548,6 +504,88 @@ export default function Navbar({
           </div>
 
         </div>
+
+        {/* Shared Responsive Month Picker (Works on Mobile, Tablet & Desktop) */}
+        {isPickerOpen && (
+          <div
+            onClick={() => setIsPickerOpen(false)}
+            className="fixed inset-0 z-50 bg-slate-950/50 backdrop-blur-xs flex items-center justify-center p-4 sm:inset-auto sm:bg-transparent sm:backdrop-blur-none sm:p-0 sm:block sm:absolute sm:left-6 lg:left-8 sm:top-full sm:mt-2"
+          >
+            <div
+              ref={popoverRef}
+              onClick={(e) => e.stopPropagation()}
+              className="w-full max-w-xs sm:w-80 bg-white dark:bg-slate-900 rounded-3xl border border-slate-200 dark:border-slate-800 shadow-2xl p-4 animate-in fade-in zoom-in-95 duration-200"
+            >
+              {/* Year Navigator */}
+              <div className="flex items-center justify-between mb-4 pb-3 border-b border-slate-100 dark:border-slate-800">
+                <button
+                  type="button"
+                  onClick={() => setPickerYear(pickerYear - 1)}
+                  className="p-2 rounded-xl hover:bg-slate-100 dark:hover:bg-slate-800 text-slate-600 dark:text-slate-300 transition active:scale-90"
+                  title="السنة السابقة"
+                >
+                  <ChevronRight className="w-4 h-4" />
+                </button>
+
+                <div className="text-sm font-extrabold text-slate-900 dark:text-white flex items-center gap-1.5">
+                  <Calendar className="w-4 h-4 text-emerald-500" />
+                  <span>سنة {pickerYear}</span>
+                </div>
+
+                <button
+                  type="button"
+                  onClick={() => setPickerYear(pickerYear + 1)}
+                  className="p-2 rounded-xl hover:bg-slate-100 dark:hover:bg-slate-800 text-slate-600 dark:text-slate-300 transition active:scale-90"
+                  title="السنة القادمة"
+                >
+                  <ChevronLeft className="w-4 h-4" />
+                </button>
+              </div>
+
+              {/* 12 Months Grid */}
+              <div className="grid grid-cols-3 gap-2 mb-3">
+                {ARABIC_MONTHS.map((monthName, idx) => {
+                  const isCurrentActive = pickerYear === year && idx === monthIndex;
+
+                  return (
+                    <button
+                      key={idx}
+                      type="button"
+                      onClick={() => handleSelectMonth(pickerYear, idx)}
+                      className={`py-2.5 sm:py-2 px-1.5 rounded-xl text-xs font-bold transition-all duration-200 active:scale-95 text-center ${
+                        isCurrentActive
+                          ? 'bg-gradient-to-r from-emerald-600 to-teal-500 text-white shadow-md shadow-emerald-500/25'
+                          : 'text-slate-700 dark:text-slate-300 bg-slate-50 dark:bg-slate-800/60 hover:bg-emerald-50 hover:text-emerald-700 dark:hover:bg-emerald-950/40 dark:hover:text-emerald-300 border border-slate-200/50 dark:border-slate-700/50'
+                      }`}
+                    >
+                      {monthName}
+                    </button>
+                  );
+                })}
+              </div>
+
+              {/* Quick Action: Current Month Shortcut */}
+              <div className="pt-2.5 border-t border-slate-100 dark:border-slate-800 flex items-center justify-between text-xs">
+                <button
+                  type="button"
+                  onClick={handleJumpToCurrentMonth}
+                  className="text-[11px] font-bold text-emerald-600 dark:text-emerald-400 hover:underline py-1"
+                >
+                  الشهر الحالي (اليوم)
+                </button>
+
+                <button
+                  type="button"
+                  onClick={() => setIsPickerOpen(false)}
+                  className="text-[11px] text-slate-400 hover:text-slate-600 dark:hover:text-slate-200 font-medium py-1 px-2"
+                >
+                  إغلاق
+                </button>
+              </div>
+            </div>
+          </div>
+        )}
+
       </div>
     </header>
   );

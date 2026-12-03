@@ -1,4 +1,4 @@
-const CACHE_NAME = 'madkholy-cache-v1';
+const CACHE_NAME = 'raseedi-cache-v2';
 const PRECACHE_ASSETS = [
   '/',
   '/index.html',

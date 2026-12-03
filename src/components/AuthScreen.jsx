@@ -251,7 +251,7 @@ export default function AuthScreen({
             <Wallet className="w-8 h-8" />
           </div>
           <h1 className="text-2xl font-black tracking-tight text-white flex items-center justify-center gap-2">
-            <span>مدخولي</span>
+            <span>رصيدي</span>
             <span className="text-xs px-2.5 py-0.5 rounded-full font-medium bg-emerald-500/20 text-emerald-300 border border-emerald-500/30">
               بوابة الدخول الآمنة
             </span>
@@ -517,7 +517,7 @@ export default function AuthScreen({
       </div>
 
       <footer className="mt-8 text-center text-xs text-slate-500">
-        تطبيق مدخولي • محمي بآليات التشفير والمزامنة السحابية
+        تطبيق رصيدي • محمي بآليات التشفير والمزامنة السحابية
       </footer>
 
     </div>

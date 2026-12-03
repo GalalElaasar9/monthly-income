@@ -371,7 +371,7 @@ export default function App() {
     const handleAppInstalled = () => {
       setIsAppInstalled(true);
       setDeferredPrompt(null);
-      showToast('تم تثبيت تطبيق مدخولي على هاتفك بنجاح! 📱🎉', 'success');
+      showToast('تم تثبيت تطبيق رصيدي على هاتفك بنجاح! 📱🎉', 'success');
     };
 
     window.addEventListener('beforeinstallprompt', handleBeforeInstallPrompt);
