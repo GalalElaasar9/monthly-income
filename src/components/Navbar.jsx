@@ -227,10 +227,10 @@ export default function Navbar({
               </button>
             )}
 
-            {/* Cloud Auto-Sync Indicator & Button */}
+            {/* Cloud Auto-Sync Indicator & Button (Hidden visually; realtime sync remains active in background) */}
             <button
               onClick={onOpenCloudSync}
-              className={`flex items-center gap-1.5 sm:gap-2 px-2.5 lg:px-3 py-2 sm:py-2.5 rounded-xl border text-xs font-bold transition-all duration-200 active:scale-95 shadow-sm ${
+              className={`hidden items-center gap-1.5 sm:gap-2 px-2.5 lg:px-3 py-2 sm:py-2.5 rounded-xl border text-xs font-bold transition-all duration-200 active:scale-95 shadow-sm ${
                 currentUser?.isLocalOnly
                   ? 'bg-amber-50 dark:bg-amber-950/40 border-amber-300 dark:border-amber-700/80 text-amber-800 dark:text-amber-300 hover:bg-amber-100'
                   : 'bg-emerald-50 dark:bg-emerald-950/60 border-emerald-300 dark:border-emerald-700/80 text-emerald-800 dark:text-emerald-300 hover:bg-emerald-100 dark:hover:bg-emerald-900/40'
@@ -352,10 +352,10 @@ export default function Navbar({
               <span className="whitespace-nowrap">{ARABIC_MONTHS[monthIndex]}</span>
             </button>
 
-            {/* Quick Cloud Sync CTA */}
+            {/* Quick Cloud Sync CTA (Hidden visually; background realtime sync remains active) */}
             <button
               onClick={onOpenCloudSync}
-              className={`p-1.5 rounded-xl border transition-all duration-200 active:scale-95 ${
+              className={`hidden p-1.5 rounded-xl border transition-all duration-200 active:scale-95 ${
                 currentUser?.isLocalOnly
                   ? 'bg-amber-50 dark:bg-amber-950/40 border-amber-300 dark:border-amber-700/80 text-amber-700 dark:text-amber-300'
                   : 'bg-emerald-50 dark:bg-emerald-950/60 border-emerald-300 dark:border-emerald-700/80 text-emerald-700 dark:text-emerald-300'
@@ -522,13 +522,13 @@ export default function Navbar({
                     </span>
                   </button>
 
-                  {/* Cloud Sync Item */}
+                  {/* Cloud Sync Item (Hidden visually; background realtime sync remains active) */}
                   <button
                     onClick={() => {
                       setIsMobileMenuOpen(false);
                       onOpenCloudSync();
                     }}
-                    className="w-full flex items-center justify-between p-2.5 rounded-2xl hover:bg-slate-50 dark:hover:bg-slate-800/80 text-right transition"
+                    className="hidden w-full items-center justify-between p-2.5 rounded-2xl hover:bg-slate-50 dark:hover:bg-slate-800/80 text-right transition"
                   >
                     <div className="flex items-center gap-2.5">
                       <div className="w-8 h-8 rounded-xl bg-emerald-50 dark:bg-emerald-950/60 text-emerald-600 dark:text-emerald-400 flex items-center justify-center">
