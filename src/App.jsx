@@ -313,15 +313,27 @@ export default function App() {
   const monthlyGoalRef = useRef(monthlyGoal);
   monthlyGoalRef.current = monthlyGoal;
 
-  // 8. Selected Month (YYYY-MM) - Defaults to the user's current month
+  // 8. Selected Month (YYYY-MM) - Persisted across page refreshes, defaults to current month
   const [selectedMonth, setSelectedMonth] = useState(() => {
     try {
+      const saved = localStorage.getItem('monthly_income_selected_month');
+      if (saved && /^\d{4}-\d{2}$/.test(saved)) {
+        return saved;
+      }
       const now = new Date();
       return `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, '0')}`;
     } catch {
       return '2026-12';
     }
   });
+
+  useEffect(() => {
+    try {
+      if (selectedMonth && /^\d{4}-\d{2}$/.test(selectedMonth)) {
+        localStorage.setItem('monthly_income_selected_month', selectedMonth);
+      }
+    } catch (e) {}
+  }, [selectedMonth]);
 
   // 9. Fixed Currency: Egyptian Pound (ج.م)
   const currency = DEFAULT_CURRENCY;

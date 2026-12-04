@@ -1,4 +1,5 @@
 import React, { useState, useRef, useEffect } from 'react';
+import { createPortal } from 'react-dom';
 import {
   Wallet,
   Plus,
@@ -49,6 +50,7 @@ export default function Navbar({
   const [isPickerOpen, setIsPickerOpen] = useState(false);
   const [pickerYear, setPickerYear] = useState(year);
   const popoverRef = useRef(null);
+  const mobilePopoverRef = useRef(null);
   const buttonRef = useRef(null);
   const mobileMonthButtonRef = useRef(null);
 
@@ -68,8 +70,8 @@ export default function Navbar({
       // Calendar Popover click outside
       if (
         isPickerOpen &&
-        popoverRef.current &&
-        !popoverRef.current.contains(e.target) &&
+        !(popoverRef.current && popoverRef.current.contains(e.target)) &&
+        !(mobilePopoverRef.current && mobilePopoverRef.current.contains(e.target)) &&
         !(buttonRef.current && buttonRef.current.contains(e.target)) &&
         !(mobileMonthButtonRef.current && mobileMonthButtonRef.current.contains(e.target))
       ) {
@@ -118,6 +120,81 @@ export default function Navbar({
     setIsPickerOpen(false);
     setIsMobileMenuOpen(false);
   };
+
+  const renderMonthPickerCard = (refObj, extraClass = '') => (
+    <div
+      ref={refObj}
+      onClick={(e) => e.stopPropagation()}
+      className={`w-full max-w-xs sm:w-80 bg-white dark:bg-slate-900 rounded-3xl border border-slate-200 dark:border-slate-800 shadow-2xl p-4 animate-in fade-in zoom-in-95 duration-200 ${extraClass}`}
+    >
+      {/* Year Navigator */}
+      <div className="flex items-center justify-between mb-4 pb-3 border-b border-slate-100 dark:border-slate-800">
+        <button
+          type="button"
+          onClick={() => setPickerYear(pickerYear - 1)}
+          className="p-2 rounded-xl hover:bg-slate-100 dark:hover:bg-slate-800 text-slate-600 dark:text-slate-300 transition active:scale-90"
+          title="السنة السابقة"
+        >
+          <ChevronRight className="w-4 h-4" />
+        </button>
+
+        <div className="text-sm font-extrabold text-slate-900 dark:text-white flex items-center gap-1.5">
+          <Calendar className="w-4 h-4 text-emerald-500" />
+          <span>سنة {pickerYear}</span>
+        </div>
+
+        <button
+          type="button"
+          onClick={() => setPickerYear(pickerYear + 1)}
+          className="p-2 rounded-xl hover:bg-slate-100 dark:hover:bg-slate-800 text-slate-600 dark:text-slate-300 transition active:scale-90"
+          title="السنة القادمة"
+        >
+          <ChevronLeft className="w-4 h-4" />
+        </button>
+      </div>
+
+      {/* 12 Months Grid */}
+      <div className="grid grid-cols-3 gap-2 mb-3">
+        {ARABIC_MONTHS.map((monthName, idx) => {
+          const isCurrentActive = pickerYear === year && idx === monthIndex;
+
+          return (
+            <button
+              key={idx}
+              type="button"
+              onClick={() => handleSelectMonth(pickerYear, idx)}
+              className={`py-2.5 sm:py-2 px-1.5 rounded-xl text-xs font-bold transition-all duration-200 active:scale-95 text-center ${
+                isCurrentActive
+                  ? 'bg-gradient-to-r from-emerald-600 to-teal-500 text-white shadow-md shadow-emerald-500/25'
+                  : 'text-slate-700 dark:text-slate-300 bg-slate-50 dark:bg-slate-800/60 hover:bg-emerald-50 hover:text-emerald-700 dark:hover:bg-emerald-950/40 dark:hover:text-emerald-300 border border-slate-200/50 dark:border-slate-700/50'
+              }`}
+            >
+              {monthName}
+            </button>
+          );
+        })}
+      </div>
+
+      {/* Quick Action: Current Month Shortcut */}
+      <div className="pt-2.5 border-t border-slate-100 dark:border-slate-800 flex items-center justify-between text-xs">
+        <button
+          type="button"
+          onClick={handleJumpToCurrentMonth}
+          className="text-[11px] font-bold text-emerald-600 dark:text-emerald-400 hover:underline py-1"
+        >
+          الشهر الحالي (اليوم)
+        </button>
+
+        <button
+          type="button"
+          onClick={() => setIsPickerOpen(false)}
+          className="text-[11px] text-slate-400 hover:text-slate-600 dark:hover:text-slate-200 font-medium py-1 px-2"
+        >
+          إغلاق
+        </button>
+      </div>
+    </div>
+  );
 
   return (
     <header className="sticky top-0 z-30 bg-white/95 dark:bg-slate-900/95 backdrop-blur-md border-b border-slate-200/80 dark:border-slate-800 transition-colors duration-300">
@@ -173,8 +250,8 @@ export default function Navbar({
               <span className={`w-2 h-2 rounded-full ${currentUser?.isLocalOnly ? 'bg-amber-500' : 'bg-emerald-500 ring-2 ring-emerald-500/30 animate-pulse'}`} />
             </button>
 
-            {/* Calendar Icon Button (Triggers Shared Responsive Month Picker) */}
-            <div>
+            {/* Calendar Icon Button (Desktop/Tablet Popover anchored directly below button) */}
+            <div className="relative">
               <button
                 ref={buttonRef}
                 type="button"
@@ -191,6 +268,8 @@ export default function Navbar({
                   {ARABIC_MONTHS[monthIndex]} {year}
                 </span>
               </button>
+
+              {isPickerOpen && renderMonthPickerCard(popoverRef, 'hidden sm:block absolute left-0 top-full mt-2 z-50')}
             </div>
 
             {/* Install PWA App Button (Hidden across all screens per user request) */}
@@ -505,85 +584,15 @@ export default function Navbar({
 
         </div>
 
-        {/* Shared Responsive Month Picker (Works on Mobile, Tablet & Desktop) */}
-        {isPickerOpen && (
+        {/* Mobile Month Picker Portal (Rendered directly on document.body so backdrop-blur on <header> never clips it!) */}
+        {isPickerOpen && typeof document !== 'undefined' && createPortal(
           <div
             onClick={() => setIsPickerOpen(false)}
-            className="fixed inset-0 z-50 bg-slate-950/50 backdrop-blur-xs flex items-center justify-center p-4 sm:inset-auto sm:bg-transparent sm:backdrop-blur-none sm:p-0 sm:block sm:absolute sm:left-6 lg:left-8 sm:top-full sm:mt-2"
+            className="sm:hidden fixed inset-0 z-[100] bg-slate-950/55 backdrop-blur-sm flex items-center justify-center p-4 overflow-y-auto"
           >
-            <div
-              ref={popoverRef}
-              onClick={(e) => e.stopPropagation()}
-              className="w-full max-w-xs sm:w-80 bg-white dark:bg-slate-900 rounded-3xl border border-slate-200 dark:border-slate-800 shadow-2xl p-4 animate-in fade-in zoom-in-95 duration-200"
-            >
-              {/* Year Navigator */}
-              <div className="flex items-center justify-between mb-4 pb-3 border-b border-slate-100 dark:border-slate-800">
-                <button
-                  type="button"
-                  onClick={() => setPickerYear(pickerYear - 1)}
-                  className="p-2 rounded-xl hover:bg-slate-100 dark:hover:bg-slate-800 text-slate-600 dark:text-slate-300 transition active:scale-90"
-                  title="السنة السابقة"
-                >
-                  <ChevronRight className="w-4 h-4" />
-                </button>
-
-                <div className="text-sm font-extrabold text-slate-900 dark:text-white flex items-center gap-1.5">
-                  <Calendar className="w-4 h-4 text-emerald-500" />
-                  <span>سنة {pickerYear}</span>
-                </div>
-
-                <button
-                  type="button"
-                  onClick={() => setPickerYear(pickerYear + 1)}
-                  className="p-2 rounded-xl hover:bg-slate-100 dark:hover:bg-slate-800 text-slate-600 dark:text-slate-300 transition active:scale-90"
-                  title="السنة القادمة"
-                >
-                  <ChevronLeft className="w-4 h-4" />
-                </button>
-              </div>
-
-              {/* 12 Months Grid */}
-              <div className="grid grid-cols-3 gap-2 mb-3">
-                {ARABIC_MONTHS.map((monthName, idx) => {
-                  const isCurrentActive = pickerYear === year && idx === monthIndex;
-
-                  return (
-                    <button
-                      key={idx}
-                      type="button"
-                      onClick={() => handleSelectMonth(pickerYear, idx)}
-                      className={`py-2.5 sm:py-2 px-1.5 rounded-xl text-xs font-bold transition-all duration-200 active:scale-95 text-center ${
-                        isCurrentActive
-                          ? 'bg-gradient-to-r from-emerald-600 to-teal-500 text-white shadow-md shadow-emerald-500/25'
-                          : 'text-slate-700 dark:text-slate-300 bg-slate-50 dark:bg-slate-800/60 hover:bg-emerald-50 hover:text-emerald-700 dark:hover:bg-emerald-950/40 dark:hover:text-emerald-300 border border-slate-200/50 dark:border-slate-700/50'
-                      }`}
-                    >
-                      {monthName}
-                    </button>
-                  );
-                })}
-              </div>
-
-              {/* Quick Action: Current Month Shortcut */}
-              <div className="pt-2.5 border-t border-slate-100 dark:border-slate-800 flex items-center justify-between text-xs">
-                <button
-                  type="button"
-                  onClick={handleJumpToCurrentMonth}
-                  className="text-[11px] font-bold text-emerald-600 dark:text-emerald-400 hover:underline py-1"
-                >
-                  الشهر الحالي (اليوم)
-                </button>
-
-                <button
-                  type="button"
-                  onClick={() => setIsPickerOpen(false)}
-                  className="text-[11px] text-slate-400 hover:text-slate-600 dark:hover:text-slate-200 font-medium py-1 px-2"
-                >
-                  إغلاق
-                </button>
-              </div>
-            </div>
-          </div>
+            {renderMonthPickerCard(mobilePopoverRef)}
+          </div>,
+          document.body
         )}
 
       </div>
