@@ -1685,8 +1685,14 @@ export default function App() {
       />
 
       {/* Footer */}
-      <footer className="border-t border-slate-200 dark:border-slate-800/80 bg-white dark:bg-slate-900/50 py-6 text-center text-xs text-slate-500">
-        <p>تطبيق إدارة وتتبع الدخل ومصادر العمل والطلاب • تطبيق ويب تقدمي (PWA) & Supabase Realtime</p>
+      <footer className="border-t border-slate-200 dark:border-slate-800/80 bg-white dark:bg-slate-900/50 py-6 px-4 text-center text-xs text-slate-500 space-y-1.5">
+        <p>تطبيق رصيدي لإدارة وتتبع الدخل ومصادر العمل والطلاب</p>
+        <p className="text-[11px] text-slate-400 dark:text-slate-500">
+          تم التطوير بواسطة{' '}
+          <span className="font-bold text-emerald-600 dark:text-emerald-400" dir="ltr">
+            Eng/Galal Elaasar
+          </span>
+        </p>
       </footer>
 
     </div>

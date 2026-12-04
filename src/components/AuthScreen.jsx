@@ -516,8 +516,14 @@ export default function AuthScreen({
 
       </div>
 
-      <footer className="mt-8 text-center text-xs text-slate-500">
-        تطبيق رصيدي • محمي بآليات التشفير والمزامنة السحابية
+      <footer className="mt-8 text-center text-xs text-slate-500 space-y-1">
+        <p>تطبيق رصيدي • محمي بآليات التشفير والمزامنة السحابية</p>
+        <p className="text-[11px] text-slate-400">
+          تم التطوير بواسطة{' '}
+          <span className="font-bold text-emerald-400" dir="ltr">
+            Eng/Galal Elaasar
+          </span>
+        </p>
       </footer>
 
     </div>
