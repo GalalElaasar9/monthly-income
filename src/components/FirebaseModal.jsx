@@ -10,14 +10,7 @@ import {
   LogIn,
   UserPlus
 } from 'lucide-react';
-import { auth } from '../firebase';
-import {
-  signInWithEmailAndPassword,
-  createUserWithEmailAndPassword,
-  signInWithPopup,
-  GoogleAuthProvider,
-  signOut
-} from 'firebase/auth';
+import { supabase } from '../supabase';
 import ModalWrapper from './ModalWrapper';
 
 export default function FirebaseModal({
@@ -33,14 +26,9 @@ export default function FirebaseModal({
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
 
-  // Email / Password Auth
+  // Email / Password Auth via Supabase Auth
   const handleEmailAuth = async (e) => {
     e.preventDefault();
-    if (!auth) {
-      showToast('خدمة السحابة غير مهيأة.', 'error');
-      return;
-    }
-
     const cleanEmail = email.trim().toLowerCase();
     if (!cleanEmail) {
       showToast('يرجى كتابة البريد الإلكتروني بشكل صحيح.', 'error');
@@ -49,53 +37,70 @@ export default function FirebaseModal({
 
     try {
       if (authMode === 'login') {
-        const res = await signInWithEmailAndPassword(auth, cleanEmail, password);
-        setCloudUser(res.user);
+        const { data, error } = await supabase.auth.signInWithPassword({
+          email: cleanEmail,
+          password
+        });
+        if (error) throw error;
+        setCloudUser(data.user);
         showToast('تم تسجيل الدخول السحابي بنجاح!', 'success');
         setTimeout(() => onClose(), 800);
       } else {
-        const res = await createUserWithEmailAndPassword(auth, cleanEmail, password);
-        setCloudUser(res.user);
+        const { data, error } = await supabase.auth.signUp({
+          email: cleanEmail,
+          password,
+          options: {
+            emailRedirectTo: typeof window !== 'undefined' ? window.location.origin : undefined
+          }
+        });
+        if (error) throw error;
+        if (data?.user && !data?.session) {
+          showToast(`تم إرسال رابط التفعيل إلى (${cleanEmail}). افتح بريدك لتفعيل الحساب ثم سجل الدخول.`, 'info');
+          return;
+        }
+        setCloudUser(data.user);
         showToast('تم إنشاء الحساب ومزامنته بالسحابة بنجاح!', 'success');
         setTimeout(() => onClose(), 800);
       }
     } catch (err) {
       console.error(err);
+      const raw = String(err?.message || '').toLowerCase();
       let msg = 'تعذر الدخول، تأكد من صحة البريد وكلمة المرور';
-      if (err.code === 'auth/email-already-in-use') msg = 'هذا البريد مسجل بالفعل، يمكنك تسجيل الدخول به.';
-      if (err.code === 'auth/weak-password') msg = 'كلمة المرور يجب أن تكون 6 أحرف على الأقل.';
-      if (err.code === 'auth/invalid-credential' || err.code === 'auth/wrong-password' || err.code === 'auth/user-not-found') {
-        msg = 'البريد الإلكتروني أو كلمة المرور غير صحيحة.';
-      }
-      if (err.code === 'auth/invalid-email') msg = 'صيغة البريد الإلكتروني غير صحيحة.';
+      if (raw.includes('already registered')) msg = 'هذا البريد مسجل بالفعل، يمكنك تسجيل الدخول به.';
+      else if (raw.includes('at least')) msg = 'كلمة المرور يجب أن تكون 6 أحرف على الأقل.';
+      else if (raw.includes('invalid login credentials')) msg = 'البريد الإلكتروني أو كلمة المرور غير صحيحة.';
+      else if (raw.includes('email not confirmed')) msg = 'يرجى تأكيد البريد الإلكتروني أولاً من الرابط المرسل لبريدك.';
+      else if (raw.includes('invalid email')) msg = 'صيغة البريد الإلكتروني غير صحيحة.';
       showToast(msg, 'error');
     }
   };
 
-  // Google Sign-In
+  // Google Sign-In via Supabase OAuth
   const handleGoogleSignIn = async () => {
-    if (!auth) {
-      showToast('خدمة السحابة غير مهيأة.', 'error');
-      return;
-    }
-
     try {
-      const provider = new GoogleAuthProvider();
-      const res = await signInWithPopup(auth, provider);
-      setCloudUser(res.user);
-      showToast('تم تسجيل الدخول بحساب Google بنجاح!', 'success');
-      setTimeout(() => onClose(), 800);
+      const { error } = await supabase.auth.signInWithOAuth({
+        provider: 'google',
+        options: {
+          redirectTo: typeof window !== 'undefined' ? window.location.origin : undefined,
+          queryParams: { prompt: 'select_account' }
+        }
+      });
+      if (error) throw error;
     } catch (err) {
       console.error(err);
-      showToast('تعذر تسجيل الدخول بحساب Google: ' + err.message, 'error');
+      const raw = String(err?.message || '').toLowerCase();
+      if (raw.includes('not enabled') || raw.includes('unsupported provider')) {
+        showToast('يرجى تفعيل Google Provider من لوحة تحكم Supabase أولاً.', 'error');
+      } else {
+        showToast('تعذر تسجيل الدخول بحساب Google: ' + (err.message || 'خطأ في الاتصال'), 'error');
+      }
     }
   };
 
   // Sign Out
   const handleSignOut = async () => {
-    if (!auth) return;
     try {
-      await signOut(auth);
+      await supabase.auth.signOut();
       setCloudUser(null);
       showToast('تم تسجيل الخروج من السحابة.', 'info');
     } catch (err) {

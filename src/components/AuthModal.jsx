@@ -53,7 +53,12 @@ export default function AuthModal({
   const isLocalOnly = Boolean(currentUser?.isLocalOnly) || (currentUser?.email || '').toLowerCase().trim() === 'local@device.app';
   const isConnectedToCloud = !!cloudUser || (!isLocalOnly && Boolean(currentUser?.email));
   const userEmail = isLocalOnly ? 'حساب محلي (على هذا الجهاز فقط)' : (cloudUser?.email || currentUser?.email || 'حساب محلي');
-  const displayName = currentUser?.name || cloudUser?.displayName || userEmail.split('@')[0];
+  const displayName =
+    currentUser?.name ||
+    cloudUser?.user_metadata?.full_name ||
+    cloudUser?.user_metadata?.name ||
+    cloudUser?.displayName ||
+    userEmail.split('@')[0];
 
   return (
     <ModalWrapper isOpen={isOpen} onClose={onClose} maxWidth="max-w-lg" className="p-0">
@@ -237,7 +242,7 @@ export default function AuthModal({
         <div className="p-3.5 rounded-xl bg-slate-50 dark:bg-slate-800/40 border border-slate-200/80 dark:border-slate-700/60 text-xs text-slate-600 dark:text-slate-300 flex items-start gap-2.5">
           <ShieldCheck className="w-4 h-4 text-emerald-500 shrink-0 mt-0.5" />
           <span className="text-[11px] leading-relaxed">
-            بيانات هذا الحساب ({userEmail}) معزولة تماماً عن أي حساب أو بريد إلكتروني آخر، ولا يمكن لأي حساب آخر الاطلاع عليها أو مشاركتها.
+            بيانات هذا الحساب ({userEmail}) محمية بنظام Supabase Auth وقواعد أمان الخادم (RLS)، ولا يمكن لأي مستخدم آخر الوصول إليها أو رؤيتها.
           </span>
         </div>
 

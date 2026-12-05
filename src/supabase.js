@@ -4,6 +4,11 @@ export const SUPABASE_URL = "https://kajsbaujzujcgvruvomw.supabase.co";
 export const SUPABASE_ANON_KEY = "sb_publishable_lf3S4lzwq9zzod3mvnqkQA_c2oeYf4e";
 
 export const supabase = createClient(SUPABASE_URL, SUPABASE_ANON_KEY, {
+  auth: {
+    autoRefreshToken: true,
+    persistSession: true,
+    detectSessionInUrl: true
+  },
   realtime: {
     params: {
       eventsPerSecond: 10
