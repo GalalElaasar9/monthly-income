@@ -1,4 +1,4 @@
-import React, { useState } from 'react';
+import React, { useState, useEffect } from 'react';
 import {
   Wallet,
   Lock,
@@ -14,57 +14,75 @@ import {
   Eye,
   EyeOff,
   AlertCircle,
-  KeyRound,
-  RefreshCw
+  KeyRound
 } from 'lucide-react';
-import { supabase } from '../supabase';
+import {
+  signInWithEmailAndPassword,
+  createUserWithEmailAndPassword,
+  signInWithPopup,
+  signInWithRedirect,
+  getRedirectResult,
+  sendPasswordResetEmail,
+  updateProfile
+} from 'firebase/auth';
+import { auth, googleProvider } from '../firebase';
 
-const mapSupabaseAuthError = (error, isRegister) => {
+const mapFirebaseAuthError = (error, isRegister) => {
+  const code = String(error?.code || '').toLowerCase();
   const msg = String(error?.message || '').toLowerCase();
 
-  if (msg.includes('invalid login credentials')) {
+  if (
+    code === 'auth/invalid-credential' ||
+    code === 'auth/wrong-password' ||
+    code === 'auth/user-not-found' ||
+    msg.includes('invalid-credential')
+  ) {
     return {
       message:
-        'البريد الإلكتروني أو كلمة المرور غير صحيحة. لو دي أول مرة تستخدم الإيميل ده (أو كنت بتدخل بـ Google قبل كده)، أنشئ حساب جديد بنفس الإيميل أو اضغط استعادة كلمة المرور.',
+        'البريد الإلكتروني أو كلمة المرور غير صحيحة. لو دي أول مرة تدخل بالإيميل ده (أو كنت بتدخل بـ Google قبل كده)، أنشئ حساب جديد أو اضغط استعادة كلمة المرور.',
       suggestRegister: !isRegister,
       canReset: true
     };
   }
-  if (msg.includes('email not confirmed')) {
-    return {
-      message:
-        'الحساب مسجل لكن لم يتم تأكيد البريد الإلكتروني بعد. افتح بريدك واضغط على رابط التفعيل، أو أعد إرسال الرابط.',
-      canResendConfirm: true
-    };
-  }
-  if (msg.includes('user already registered') || msg.includes('already exists')) {
+  if (code === 'auth/email-already-in-use') {
     return {
       message: 'هذا البريد مسجل بالفعل! انتقل لتبويب "تسجيل الدخول" وأدخل كلمة المرور (أو استعد كلمة المرور).',
       canReset: true
     };
   }
-  if (msg.includes('password should be at least')) {
+  if (code === 'auth/weak-password') {
     return {
       message: 'كلمة المرور يجب أن تكون 6 أحرف أو أرقام على الأقل.'
     };
   }
-  if (msg.includes('invalid email') || msg.includes('unable to validate email')) {
+  if (code === 'auth/invalid-email') {
     return {
       message: 'صيغة البريد الإلكتروني غير صحيحة، تأكد من كتابته بدون مسافات.'
     };
   }
-  if (msg.includes('rate limit') || msg.includes('too many requests')) {
+  if (code === 'auth/too-many-requests') {
     return {
       message: 'تم تجاوز عدد المحاولات المسموح به مؤقتاً. انتظر دقيقة ثم حاول مرة أخرى.'
     };
   }
-  if (msg.includes('provider is not enabled') || msg.includes('unsupported provider')) {
+  if (code === 'auth/operation-not-allowed') {
     return {
       message:
-        'تسجيل الدخول عبر Google غير مفعّل بعد في لوحة تحكم Supabase (Authentication > Providers > Google). يمكنك الدخول بالإيميل وكلمة المرور الآن.'
+        'طريقة الدخول هذه غير مفعّلة بعد في لوحة تحكم Firebase (Authentication > Sign-in method). فعّلها أولاً.'
     };
   }
-  if (msg.includes('failed to fetch') || msg.includes('network')) {
+  if (code === 'auth/unauthorized-domain') {
+    return {
+      message:
+        'دومين الموقع غير مضاف في Authorized domains داخل Firebase Authentication > Settings.'
+    };
+  }
+  if (code === 'auth/popup-closed-by-user') {
+    return {
+      message: 'تم إغلاق نافذة تسجيل الدخول بحساب Google قبل إتمام العملية.'
+    };
+  }
+  if (code === 'auth/network-request-failed' || msg.includes('network')) {
     return {
       message: 'تعذر الاتصال بالإنترنت. تأكد من اتصالك بالشبكة أو استخدم الحساب المحلي بالأسفل.'
     };
@@ -87,13 +105,48 @@ export default function AuthScreen({
   const [password, setPassword] = useState('');
   const [showPassword, setShowPassword] = useState(false);
   const [isLoading, setIsLoading] = useState(false);
-  const [authError, setAuthError] = useState(null); // { message, suggestRegister, canReset, canResendConfirm, isInfo }
+  const [authError, setAuthError] = useState(null); // { message, suggestRegister, canReset, isInfo }
+
+  useEffect(() => {
+    if (!auth) return;
+    getRedirectResult(auth)
+      .then((result) => {
+        if (result?.user) {
+          const fbUser = result.user;
+          const resolvedEmail = (fbUser.email || '').toLowerCase().trim();
+          const resolvedName = fbUser.displayName || resolvedEmail.split('@')[0] || 'مستخدم';
+          const userData = {
+            name: resolvedName,
+            email: resolvedEmail,
+            role: 'مستخدم سحابي',
+            avatar: resolvedName.charAt(0).toUpperCase(),
+            uid: fbUser.uid,
+            isCloud: true,
+            isLocalOnly: false
+          };
+          showToast('تم تسجيل الدخول بحساب Google بنجاح!', 'success');
+          onLoginSuccess(userData, fbUser);
+        }
+      })
+      .catch((err) => {
+        if (err && err.code && err.code !== 'auth/null-user') {
+          const mapped = mapFirebaseAuthError(err, false);
+          setAuthError(mapped);
+          showToast(mapped.message, 'error');
+        }
+      });
+  }, []);
 
   const handleSubmit = async (e) => {
     e.preventDefault();
     const cleanEmail = email.trim().toLowerCase();
     const cleanName = name.trim();
     setAuthError(null);
+
+    if (!auth) {
+      showToast('خدمة Firebase Auth غير مهيأة حالياً.', 'error');
+      return;
+    }
 
     if (!cleanEmail || !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(cleanEmail)) {
       const msg = 'يرجى كتابة البريد الإلكتروني بشكل صحيح وبدون مسافات.';
@@ -120,96 +173,48 @@ export default function AuthScreen({
 
     try {
       if (isRegister) {
-        const { data, error } = await supabase.auth.signUp({
-          email: cleanEmail,
-          password,
-          options: {
-            emailRedirectTo: typeof window !== 'undefined' ? window.location.origin : undefined,
-            data: {
-              full_name: cleanName,
-              role: role.trim() || 'معلم ومطور برمجيات'
-            }
-          }
-        });
-
-        if (error) throw error;
-
-        if (data?.user && !data?.session) {
-          // Confirm Email is enabled in Supabase: prompt user to confirm inbox link
-          const msg = `تم إنشاء الحساب! أرسلنا رابط تفعيل إلى (${cleanEmail}). افتح بريدك واضغط على رابط التأكيد ثم سجل الدخول.`;
-          setAuthError({ message: msg, isInfo: true });
-          showToast('تم إرسال رابط التفعيل لبريدك الإلكتروني!', 'success');
-          setIsRegister(false);
-          return;
+        const cred = await createUserWithEmailAndPassword(auth, cleanEmail, password);
+        const fbUser = cred.user;
+        try {
+          await updateProfile(fbUser, { displayName: cleanName });
+        } catch (profileErr) {
+          console.warn('Profile name update note:', profileErr);
         }
 
-        const supaUser = data?.user;
-        const resolvedEmail = (supaUser?.email || cleanEmail).toLowerCase().trim();
+        const resolvedEmail = (fbUser.email || cleanEmail).toLowerCase().trim();
         const userData = {
           name: cleanName || resolvedEmail.split('@')[0],
           email: resolvedEmail,
           role: role.trim() || 'معلم ومطور برمجيات',
           avatar: (cleanName || resolvedEmail).charAt(0).toUpperCase(),
-          uid: supaUser?.id,
+          uid: fbUser.uid,
           isCloud: true,
           isLocalOnly: false
         };
-        showToast('تم إنشاء الحساب وتأمين بياناته في السحابة بنجاح!', 'success');
-        onLoginSuccess(userData, supaUser);
+        showToast('تم إنشاء الحساب وتأمين بياناته في Firebase بنجاح!', 'success');
+        onLoginSuccess(userData, fbUser);
       } else {
-        const { data, error } = await supabase.auth.signInWithPassword({
-          email: cleanEmail,
-          password
-        });
-
-        if (error) throw error;
-
-        const supaUser = data.user;
-        const resolvedEmail = (supaUser.email || cleanEmail).toLowerCase().trim();
-        const metaName = supaUser.user_metadata?.full_name || supaUser.user_metadata?.name;
-        const resolvedName = metaName || resolvedEmail.split('@')[0];
+        const cred = await signInWithEmailAndPassword(auth, cleanEmail, password);
+        const fbUser = cred.user;
+        const resolvedEmail = (fbUser.email || cleanEmail).toLowerCase().trim();
+        const resolvedName = fbUser.displayName || resolvedEmail.split('@')[0];
         const userData = {
           name: resolvedName,
           email: resolvedEmail,
-          role: supaUser.user_metadata?.role || 'مستخدم سحابي',
+          role: 'مستخدم سحابي',
           avatar: resolvedName.charAt(0).toUpperCase(),
-          uid: supaUser.id,
+          uid: fbUser.uid,
           isCloud: true,
           isLocalOnly: false
         };
         showToast('تم تسجيل الدخول بنجاح! مرحباً بعودتك.', 'success');
-        onLoginSuccess(userData, supaUser);
+        onLoginSuccess(userData, fbUser);
       }
     } catch (err) {
-      console.error('Supabase Auth error:', err);
-      const mapped = mapSupabaseAuthError(err, isRegister);
+      console.error('Firebase Auth error:', err);
+      const mapped = mapFirebaseAuthError(err, isRegister);
       setAuthError(mapped);
       showToast(mapped.message, 'error');
-    } finally {
-      setIsLoading(false);
-    }
-  };
-
-  // Resend confirmation email
-  const handleResendConfirmation = async () => {
-    const cleanEmail = email.trim().toLowerCase();
-    if (!cleanEmail) return;
-    try {
-      setIsLoading(true);
-      const { error } = await supabase.auth.resend({
-        type: 'signup',
-        email: cleanEmail,
-        options: {
-          emailRedirectTo: typeof window !== 'undefined' ? window.location.origin : undefined
-        }
-      });
-      if (error) throw error;
-      const msg = `تمت إعادة إرسال رابط التفعيل إلى (${cleanEmail}). راجع البريد الوارد أو الـ Spam.`;
-      setAuthError({ message: msg, isInfo: true });
-      showToast(msg, 'success');
-    } catch (err) {
-      console.error(err);
-      showToast('تعذر إعادة إرسال رابط التفعيل، حاول مرة أخرى بعد قليل.', 'error');
     } finally {
       setIsLoading(false);
     }
@@ -225,42 +230,57 @@ export default function AuthScreen({
 
     try {
       setIsLoading(true);
-      const { error } = await supabase.auth.resetPasswordForEmail(cleanEmail, {
-        redirectTo: typeof window !== 'undefined' ? window.location.origin : undefined
-      });
-      if (error) throw error;
+      await sendPasswordResetEmail(auth, cleanEmail);
       const msg = `تم إرسال رابط تعيين/تغيير كلمة المرور إلى بريدك (${cleanEmail}). راجع البريد الوارد أو الـ Spam.`;
       setAuthError({ message: msg, isInfo: true });
       showToast(msg, 'success');
     } catch (err) {
       console.error(err);
-      const mapped = mapSupabaseAuthError(err, false);
+      const mapped = mapFirebaseAuthError(err, false);
       showToast(mapped.message, 'error');
     } finally {
       setIsLoading(false);
     }
   };
 
-  // Google Sign In via Supabase OAuth
+  // Google Sign In via Firebase Auth
   const handleGoogleSignIn = async () => {
+    if (!auth || !googleProvider) {
+      showToast('خدمة Firebase Auth غير مهيأة حالياً.', 'error');
+      return;
+    }
     setAuthError(null);
     try {
       setIsLoading(true);
-      const { error } = await supabase.auth.signInWithOAuth({
-        provider: 'google',
-        options: {
-          redirectTo: typeof window !== 'undefined' ? window.location.origin : undefined,
-          queryParams: {
-            prompt: 'select_account'
-          }
-        }
-      });
-      if (error) throw error;
+      const cred = await signInWithPopup(auth, googleProvider);
+      const fbUser = cred.user;
+      const resolvedEmail = (fbUser.email || '').toLowerCase().trim();
+      const resolvedName = fbUser.displayName || resolvedEmail.split('@')[0] || 'مستخدم';
+      const userData = {
+        name: resolvedName,
+        email: resolvedEmail,
+        role: 'مستخدم سحابي',
+        avatar: resolvedName.charAt(0).toUpperCase(),
+        uid: fbUser.uid,
+        isCloud: true,
+        isLocalOnly: false
+      };
+      showToast('تم تسجيل الدخول بحساب Google بنجاح!', 'success');
+      onLoginSuccess(userData, fbUser);
     } catch (err) {
-      console.error('Supabase Google OAuth error:', err);
-      const mapped = mapSupabaseAuthError(err, false);
+      if (err?.code === 'auth/popup-blocked') {
+        try {
+          await signInWithRedirect(auth, googleProvider);
+          return;
+        } catch (redirectErr) {
+          console.error('Firebase redirect error:', redirectErr);
+        }
+      }
+      console.error('Firebase Google Auth error:', err);
+      const mapped = mapFirebaseAuthError(err, false);
       setAuthError(mapped);
       showToast(mapped.message, 'error');
+    } finally {
       setIsLoading(false);
     }
   };
@@ -314,7 +334,7 @@ export default function AuthScreen({
           </div>
           <div className="p-2 rounded-xl bg-slate-800/60 border border-slate-700/60 text-center">
             <ShieldCheck className="w-4 h-4 text-teal-400 mx-auto mb-1" />
-            <span className="text-[10px] text-slate-300 block font-bold">حماية RLS</span>
+            <span className="text-[10px] text-slate-300 block font-bold">حماية Firebase</span>
           </div>
         </div>
 
@@ -350,7 +370,7 @@ export default function AuthScreen({
           </button>
         </div>
 
-        {/* Google Sign-in via Supabase OAuth */}
+        {/* Google Sign-in via Firebase Auth */}
         <div className="mb-4">
           <button
             type="button"
@@ -487,7 +507,7 @@ export default function AuthScreen({
                 <AlertCircle className={`w-4 h-4 shrink-0 mt-0.5 ${authError.isInfo ? 'text-emerald-400' : 'text-rose-400'}`} />
                 <p className="leading-relaxed text-[11px]">{authError.message}</p>
               </div>
-              {(authError.suggestRegister || authError.canReset || authError.canResendConfirm) && (
+              {(authError.suggestRegister || authError.canReset) && (
                 <div className="flex flex-wrap items-center gap-2 pt-1">
                   {authError.suggestRegister && (
                     <button
@@ -500,16 +520,6 @@ export default function AuthScreen({
                     >
                       <UserPlus className="w-3 h-3" />
                       <span>إنشاء حساب جديد بهذا البريد</span>
-                    </button>
-                  )}
-                  {authError.canResendConfirm && (
-                    <button
-                      type="button"
-                      onClick={handleResendConfirmation}
-                      className="px-2.5 py-1.5 rounded-lg bg-emerald-600 hover:bg-emerald-500 text-white text-[11px] font-bold transition flex items-center gap-1"
-                    >
-                      <RefreshCw className="w-3 h-3" />
-                      <span>إعادة إرسال رابط التفعيل</span>
                     </button>
                   )}
                   {authError.canReset && (
@@ -566,7 +576,7 @@ export default function AuthScreen({
       </div>
 
       <footer className="mt-8 text-center text-xs text-slate-500 space-y-1">
-        <p>تطبيق رصيدي • محمي بتشفير Supabase Auth & RLS</p>
+        <p>تطبيق رصيدي • محمي بتشفير Firebase Auth &amp; Firestore Rules</p>
         <p className="text-[11px] text-slate-400">
           تم التطوير بواسطة{' '}
           <span className="font-bold text-emerald-400" dir="ltr">

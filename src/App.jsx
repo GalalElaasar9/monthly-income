@@ -8,8 +8,7 @@ import IncomeModal from './components/IncomeModal';
 import WithdrawalModal from './components/WithdrawalModal';
 import WithdrawalsList from './components/WithdrawalsList';
 import WithdrawalsPage from './components/WithdrawalsPage';
-import { Wallet, Coins, Plus, Calendar, KeyRound } from 'lucide-react';
-import ModalWrapper from './components/ModalWrapper';
+import { Wallet, Coins, Plus, Calendar } from 'lucide-react';
 import GoalModal from './components/GoalModal';
 import ExportModal from './components/ExportModal';
 import SmartInsights from './components/SmartInsights';
@@ -23,12 +22,12 @@ import Toast from './components/Toast';
 import ConfirmModal from './components/ConfirmModal';
 import InstallPwaModal from './components/InstallPwaModal';
 import {
-  supabase,
-  fetchUserDataFromSupabase,
-  syncUserDataToSupabase,
-  subscribeToSupabaseUserData,
-  normalizeUserId
-} from './supabase';
+  auth,
+  syncUserDataToCloud,
+  fetchUserDataFromCloud,
+  subscribeToCloudData
+} from './firebase';
+import { onAuthStateChanged, signOut } from 'firebase/auth';
 import {
   INITIAL_DATA,
   DEFAULT_JOBS,
@@ -186,17 +185,12 @@ const saveScopedKey = (userId, suffix, value) => {
 
 // Non-destructive initial union merge:
 // - Deleted IDs are never resurrected.
-// - Remote items (Supabase + Firestore fallback) and local items missing from remote are both preserved.
+// - Remote Firestore items and local items missing from remote are both preserved.
 // - Dirty local edits take precedence over remote versions.
-const mergeInitialLists = (supabaseArr = [], firestoreArr = [], localArr = [], dirtyIds = new Set(), deletedIds = new Set()) => {
+const mergeInitialLists = (remoteArr = [], localArr = [], dirtyIds = new Set(), deletedIds = new Set()) => {
   const map = new Map();
-  (firestoreArr || []).forEach((item) => {
+  (remoteArr || []).forEach((item) => {
     if (item && item.id && !deletedIds.has(item.id) && !LEGACY_DUMMY_INCOME_IDS.has(item.id) && !LEGACY_DUMMY_STUDENT_IDS.has(item.id)) {
-      map.set(item.id, item);
-    }
-  });
-  (supabaseArr || []).forEach((item) => {
-    if (item && item.id && !deletedIds.has(item.id)) {
       map.set(item.id, item);
     }
   });
@@ -299,9 +293,9 @@ export default function App() {
   }, [cloudUser, currentUser]);
 
   const cloudSyncId = useMemo(() => {
-    if (isLocalOnlyUser) return '';
-    return normalizeUserId(activeUserId);
-  }, [activeUserId, isLocalOnlyUser]);
+    if (isLocalOnlyUser || !cloudUser?.uid) return '';
+    return cloudUser.uid;
+  }, [isLocalOnlyUser, cloudUser?.uid]);
 
   // Refs for pure, StrictMode-safe mutations and accurate Realtime closures
   const activeUserIdRef = useRef(activeUserId);
@@ -317,17 +311,19 @@ export default function App() {
     saveScopedKey(userId, 'dirtyIds', Array.from(dirtyIdsRef.current).slice(-500));
   };
 
-  // Central multi-backend synchronization dispatcher
+  // Central cloud synchronization dispatcher (Firebase Cloud Firestore)
   const syncToAllBackends = async (dataPayload, touchedIds = []) => {
     const syncId = cloudSyncIdRef.current;
     const userId = activeUserIdRef.current;
     if (!syncId) return; // Local-only or unauthenticated accounts never sync to cloud
 
-    const emailToSave = cloudUser?.email || currentUser?.email || syncId;
+    const emailToSave = cloudUser?.email || currentUser?.email || '';
 
-    // 1. Primary: Supabase Realtime (strictly scoped to syncId)
     try {
-      await syncUserDataToSupabase(syncId, dataPayload, emailToSave);
+      await syncUserDataToCloud(syncId, {
+        ...dataPayload,
+        ...(emailToSave ? { email: emailToSave } : {})
+      });
       touchedIds.forEach((id) => dirtyIdsRef.current.delete(id));
       persistDirtyIds(userId);
       lastSyncedSignatureRef.current = computeSyncSignature({
@@ -338,7 +334,7 @@ export default function App() {
         monthlyGoal: dataPayload.monthlyGoal !== undefined ? dataPayload.monthlyGoal : monthlyGoalRef.current
       });
     } catch (err) {
-      console.warn('Supabase sync error:', err);
+      console.warn('Firebase Firestore sync error:', err);
     }
   };
 
@@ -428,10 +424,6 @@ export default function App() {
   const [isExportModalOpen, setIsExportModalOpen] = useState(false);
   const [isAuthModalOpen, setIsAuthModalOpen] = useState(false);
   const [isFirebaseModalOpen, setIsFirebaseModalOpen] = useState(false);
-  const [isRecoveryModalOpen, setIsRecoveryModalOpen] = useState(false);
-  const [newRecoveryPassword, setNewRecoveryPassword] = useState('');
-  const [confirmRecoveryPassword, setConfirmRecoveryPassword] = useState('');
-  const [isUpdatingPassword, setIsUpdatingPassword] = useState(false);
 
   const [isStudentsModalOpen, setIsStudentsModalOpen] = useState(false);
   const [isStudentModalOpen, setIsStudentModalOpen] = useState(false);
@@ -496,7 +488,6 @@ export default function App() {
     isExportModalOpen ||
     isAuthModalOpen ||
     isFirebaseModalOpen ||
-    isRecoveryModalOpen ||
     isStudentsModalOpen ||
     isStudentModalOpen ||
     isJobModalOpen ||
@@ -516,36 +507,21 @@ export default function App() {
     };
   }, [isAnyModalOpen]);
 
-  // Check Supabase Auth session & keep currentUser strictly aligned with verified Supabase user
+  // Check Firebase Auth state & keep currentUser strictly aligned with verified Firebase user
   useEffect(() => {
-    let isMounted = true;
-
-    const applySupabaseSession = (session, eventName = '') => {
-      const user = session?.user || null;
+    if (!auth) return;
+    const unsubscribeAuth = onAuthStateChanged(auth, (user) => {
       setCloudUser(user);
-
-      if (session?.access_token && supabase?.realtime?.setAuth) {
-        try {
-          supabase.realtime.setAuth(session.access_token);
-        } catch (e) {}
-      }
-
-      if (eventName === 'PASSWORD_RECOVERY') {
-        setIsRecoveryModalOpen(true);
-      }
-
       if (user) {
         const resolvedEmail = (user.email || '').toLowerCase().trim();
-        const meta = user.user_metadata || {};
-        const resolvedName =
-          meta.full_name || meta.name || resolvedEmail.split('@')[0] || 'مستخدم';
+        const resolvedName = user.displayName || resolvedEmail.split('@')[0] || 'مستخدم';
         setCurrentUser((prev) => {
           if (
             prev &&
             !prev.isLocalOnly &&
             (prev.email || '').toLowerCase().trim() === resolvedEmail
           ) {
-            const aligned = { ...prev, uid: user.id, isCloud: true, isLocalOnly: false };
+            const aligned = { ...prev, uid: user.uid, isCloud: true, isLocalOnly: false };
             try {
               localStorage.setItem('monthly_income_user', JSON.stringify(aligned));
             } catch (e) {}
@@ -556,7 +532,7 @@ export default function App() {
             email: resolvedEmail,
             role: 'مستخدم سحابي',
             avatar: resolvedName.charAt(0).toUpperCase(),
-            uid: user.id,
+            uid: user.uid,
             isCloud: true,
             isLocalOnly: false
           };
@@ -566,7 +542,7 @@ export default function App() {
           return updated;
         });
       } else {
-        // If Supabase reports signed out while a cloud session was cached, force re-authentication
+        // Clear cached cloud session when Firebase reports signed out (preserve local-only mode)
         setCurrentUser((prev) => {
           if (prev && prev.isCloud && !prev.isLocalOnly) {
             try {
@@ -577,27 +553,13 @@ export default function App() {
           return prev;
         });
       }
-    };
-
-    supabase.auth.getSession().then(({ data }) => {
-      if (!isMounted) return;
-      applySupabaseSession(data?.session || null);
     });
-
-    const { data: { subscription } } = supabase.auth.onAuthStateChange((event, session) => {
-      if (!isMounted) return;
-      applySupabaseSession(session || null, event);
-    });
-
-    return () => {
-      isMounted = false;
-      subscription?.unsubscribe();
-    };
+    return () => unsubscribeAuth();
   }, []);
 
   const [isInitialCloudLoaded, setIsInitialCloudLoaded] = useState(false);
 
-  // 1. Account-Isolated Data Loading + Automatic Supabase Sync & Filtered Realtime
+  // 1. Account-Isolated Data Loading + Automatic Firestore Sync & Realtime Listener
   useEffect(() => {
     let isMounted = true;
     const userId = activeUserId;
@@ -641,7 +603,7 @@ export default function App() {
     setJobs(scopedData.jobs);
     setMonthlyGoal(scopedData.monthlyGoal);
 
-    // Local-only mode stays strictly on-device (never syncs to/from Supabase)
+    // Local-only mode or unverified session stays strictly on-device
     if (!syncId) {
       setIsSyncing(false);
       setIsInitialCloudLoaded(true);
@@ -657,9 +619,8 @@ export default function App() {
         let localJobs = scopedData.jobs;
         let localGoal = scopedData.monthlyGoal;
 
-        const remoteData = await fetchUserDataFromSupabase(syncId);
+        const remoteData = await fetchUserDataFromCloud(syncId);
         if (!isMounted || activeUserIdRef.current !== userId) return;
-        const firestoreData = null;
 
         // Recover archived legacy backup if this exact account (or unclaimed backup) has no local records yet
         if (localIncomes.length === 0 && localStudents.length === 0 && localWithdrawals.length === 0) {
@@ -679,35 +640,26 @@ export default function App() {
         }
 
         const hasLocalData = localIncomes.length > 0 || localStudents.length > 0 || localWithdrawals.length > 0;
-        const hasSupabaseRecords = Boolean(
+        const hasRemoteRecords = Boolean(
           remoteData && (
             (Array.isArray(remoteData.incomes) && remoteData.incomes.length > 0) ||
             (Array.isArray(remoteData.students) && remoteData.students.length > 0) ||
             (Array.isArray(remoteData.withdrawals) && remoteData.withdrawals.length > 0)
           )
         );
-        const hasFirestoreRecords = Boolean(
-          firestoreData && (
-            (Array.isArray(firestoreData.incomes) && firestoreData.incomes.length > 0) ||
-            (Array.isArray(firestoreData.students) && firestoreData.students.length > 0) ||
-            (Array.isArray(firestoreData.withdrawals) && firestoreData.withdrawals.length > 0)
-          )
-        );
 
-        if (hasSupabaseRecords || hasFirestoreRecords || hasLocalData) {
+        if (hasRemoteRecords || hasLocalData) {
           const delSet = deletedIdsRef.current;
           const dirtySet = dirtyIdsRef.current;
 
-          const nextIncomes = mergeInitialLists(remoteData?.incomes, firestoreData?.incomes, localIncomes, dirtySet, delSet);
-          const nextStudents = mergeInitialLists(remoteData?.students, firestoreData?.students, localStudents, dirtySet, delSet);
-          const nextWithdrawals = mergeInitialLists(remoteData?.withdrawals, firestoreData?.withdrawals, localWithdrawals, dirtySet, delSet);
+          const nextIncomes = mergeInitialLists(remoteData?.incomes, localIncomes, dirtySet, delSet);
+          const nextStudents = mergeInitialLists(remoteData?.students, localStudents, dirtySet, delSet);
+          const nextWithdrawals = mergeInitialLists(remoteData?.withdrawals, localWithdrawals, dirtySet, delSet);
           const nextJobs =
             (remoteData?.jobs && remoteData.jobs.length > 0)
               ? remoteData.jobs
-              : (firestoreData?.jobs && firestoreData.jobs.length > 0)
-                ? firestoreData.jobs
-                : localJobs;
-          const nextGoal = remoteData?.monthlyGoal || firestoreData?.monthlyGoal || localGoal;
+              : localJobs;
+          const nextGoal = remoteData?.monthlyGoal || localGoal;
 
           incomesRef.current = nextIncomes;
           studentsRef.current = nextStudents;
@@ -736,7 +688,7 @@ export default function App() {
           });
           lastSyncedSignatureRef.current = mergedSig;
 
-          const supaSig = remoteData ? computeSyncSignature({
+          const remoteSig = remoteData ? computeSyncSignature({
             incomes: remoteData.incomes || [],
             students: remoteData.students || [],
             withdrawals: remoteData.withdrawals || [],
@@ -744,22 +696,23 @@ export default function App() {
             monthlyGoal: remoteData.monthlyGoal || localGoal
           }) : '';
 
-          // Push back to Supabase if dirty, recovered from Firestore/legacy, or Supabase was missing merged records
-          if (dirtySet.size > 0 || !hasSupabaseRecords || mergedSig !== supaSig) {
-            await syncUserDataToSupabase(syncId, {
+          // Push back to Firestore if dirty or remote was missing local/legacy records
+          if (dirtySet.size > 0 || !hasRemoteRecords || mergedSig !== remoteSig) {
+            await syncUserDataToCloud(syncId, {
+              email: activeUserIdRef.current,
               incomes: nextIncomes,
               students: nextStudents,
               withdrawals: nextWithdrawals,
               jobs: nextJobs,
               monthlyGoal: nextGoal,
               currency: currency.code
-            }, activeUserIdRef.current);
+            });
             dirtyIdsRef.current.clear();
             persistDirtyIds(userId);
           }
         }
       } catch (err) {
-        console.warn('Auto Supabase sync on mount:', err);
+        console.warn('Auto Firestore sync on mount:', err);
       } finally {
         if (isMounted) {
           setIsSyncing(false);
@@ -770,8 +723,8 @@ export default function App() {
 
     runAutomaticInitialSync();
 
-    // 2. Real-time Subscription strictly filtered to this userId
-    const unsubscribeSupabase = subscribeToSupabaseUserData(syncId, (remoteData) => {
+    // 2. Real-time Firestore Subscription strictly scoped to this uid
+    const unsubscribeFirestore = subscribeToCloudData(syncId, (remoteData) => {
       if (!isMounted || !remoteData || activeUserIdRef.current !== userId) return;
 
       const delSet = deletedIdsRef.current;
@@ -834,9 +787,9 @@ export default function App() {
 
     return () => {
       isMounted = false;
-      unsubscribeSupabase();
+      unsubscribeFirestore();
     };
-  }, [activeUserId, cloudSyncId, cloudUser?.id]);
+  }, [activeUserId, cloudSyncId]);
 
   // Explicit Manual Push: Push current device state to Cloud
   const handleManualPushToCloud = async () => {
@@ -858,7 +811,10 @@ export default function App() {
         currency: currency.code
       };
 
-      await syncUserDataToSupabase(syncId, payload, activeUserIdRef.current);
+      await syncUserDataToCloud(syncId, {
+        ...payload,
+        email: activeUserIdRef.current
+      });
       dirtyIdsRef.current.clear();
       persistDirtyIds(userId);
       lastSyncedSignatureRef.current = computeSyncSignature(payload);
@@ -872,7 +828,7 @@ export default function App() {
     }
   };
 
-  // Explicit Manual Pull: Fetch latest data from Supabase and merge safely
+  // Explicit Manual Pull: Fetch latest data from Firestore and merge safely
   const handleManualPullFromCloud = async () => {
     const syncId = cloudSyncIdRef.current;
     const userId = activeUserIdRef.current;
@@ -883,20 +839,17 @@ export default function App() {
 
     setIsSyncing(true);
     try {
-      const remoteData = await fetchUserDataFromSupabase(syncId);
-      const firestoreData = null;
+      const remoteData = await fetchUserDataFromCloud(syncId);
 
-      if (remoteData || firestoreData) {
-        const nextIncomes = mergeInitialLists(remoteData?.incomes, firestoreData?.incomes, incomesRef.current, dirtyIdsRef.current, deletedIdsRef.current);
-        const nextStudents = mergeInitialLists(remoteData?.students, firestoreData?.students, studentsRef.current, dirtyIdsRef.current, deletedIdsRef.current);
-        const nextWithdrawals = mergeInitialLists(remoteData?.withdrawals, firestoreData?.withdrawals, withdrawalsRef.current, dirtyIdsRef.current, deletedIdsRef.current);
+      if (remoteData) {
+        const nextIncomes = mergeInitialLists(remoteData?.incomes, incomesRef.current, dirtyIdsRef.current, deletedIdsRef.current);
+        const nextStudents = mergeInitialLists(remoteData?.students, studentsRef.current, dirtyIdsRef.current, deletedIdsRef.current);
+        const nextWithdrawals = mergeInitialLists(remoteData?.withdrawals, withdrawalsRef.current, dirtyIdsRef.current, deletedIdsRef.current);
         const nextJobs =
           (remoteData?.jobs && remoteData.jobs.length > 0)
             ? remoteData.jobs
-            : (firestoreData?.jobs && firestoreData.jobs.length > 0)
-              ? firestoreData.jobs
-              : jobsRef.current;
-        const nextGoal = remoteData?.monthlyGoal || firestoreData?.monthlyGoal || monthlyGoalRef.current;
+            : jobsRef.current;
+        const nextGoal = remoteData?.monthlyGoal || monthlyGoalRef.current;
 
         incomesRef.current = nextIncomes;
         studentsRef.current = nextStudents;
@@ -1382,11 +1335,12 @@ export default function App() {
         setIsStudentModalOpen(false);
         setIsJobModalOpen(false);
         setIsInstallModalOpen(false);
-        setIsRecoveryModalOpen(false);
 
-        try {
-          await supabase.auth.signOut();
-        } catch (e) {}
+        if (auth) {
+          try {
+            await signOut(auth);
+          } catch (e) {}
+        }
 
         // Archive legacy global keys safely if present, without destroying user data on logout
         archiveAndClearLegacyGlobalDataKeys(activeUserIdRef.current);
@@ -1422,10 +1376,10 @@ export default function App() {
       <>
         <Toast toast={toast} onClose={() => setToast(null)} />
         <AuthScreen
-          onLoginSuccess={(user, supaUser) => {
+          onLoginSuccess={(user, fbUser) => {
             setIsAuthModalOpen(false);
             setIsFirebaseModalOpen(false);
-            if (supaUser) setCloudUser(supaUser);
+            if (fbUser) setCloudUser(fbUser);
             setCurrentUser(user);
           }}
           darkMode={darkMode}
@@ -1773,82 +1727,6 @@ export default function App() {
         isSyncing={isSyncing}
         showToast={showToast}
       />
-
-      <ModalWrapper
-        isOpen={isRecoveryModalOpen}
-        onClose={() => {
-          setIsRecoveryModalOpen(false);
-          setNewRecoveryPassword('');
-          setConfirmRecoveryPassword('');
-        }}
-        maxWidth="max-w-md"
-        className="p-6"
-      >
-        <div className="flex items-center gap-3 mb-4">
-          <div className="w-10 h-10 rounded-2xl bg-indigo-500/10 text-indigo-600 dark:text-indigo-400 flex items-center justify-center">
-            <KeyRound className="w-5 h-5" />
-          </div>
-          <div>
-            <h3 className="text-base font-bold text-slate-900 dark:text-white">
-              تعيين كلمة مرور جديدة
-            </h3>
-            <p className="text-xs text-slate-500 dark:text-slate-400">
-              أدخل كلمة المرور الجديدة لحسابك على رصيدي
-            </p>
-          </div>
-        </div>
-        <form
-          onSubmit={async (e) => {
-            e.preventDefault();
-            if (!newRecoveryPassword || newRecoveryPassword.length < 6) {
-              showToast('كلمة المرور الجديدة يجب أن تكون 6 أحرف على الأقل', 'error');
-              return;
-            }
-            if (newRecoveryPassword !== confirmRecoveryPassword) {
-              showToast('كلمتا المرور غير متطابقتين', 'error');
-              return;
-            }
-            setIsUpdatingPassword(true);
-            try {
-              const { error } = await supabase.auth.updateUser({ password: newRecoveryPassword });
-              if (error) throw error;
-              showToast('تم تحديث كلمة المرور بنجاح! 🔐', 'success');
-              setNewRecoveryPassword('');
-              setConfirmRecoveryPassword('');
-              setIsRecoveryModalOpen(false);
-            } catch (err) {
-              showToast(err.message || 'تعذر تحديث كلمة المرور', 'error');
-            } finally {
-              setIsUpdatingPassword(false);
-            }
-          }}
-          className="space-y-3"
-        >
-          <input
-            type="password"
-            value={newRecoveryPassword}
-            onChange={(e) => setNewRecoveryPassword(e.target.value)}
-            placeholder="كلمة المرور الجديدة (6 أحرف فأكثر)"
-            required
-            className="w-full px-4 py-2.5 rounded-xl bg-slate-50 dark:bg-slate-900 border border-slate-200 dark:border-slate-700 text-sm text-slate-900 dark:text-white outline-none focus:ring-2 focus:ring-indigo-500"
-          />
-          <input
-            type="password"
-            value={confirmRecoveryPassword}
-            onChange={(e) => setConfirmRecoveryPassword(e.target.value)}
-            placeholder="تأكيد كلمة المرور الجديدة"
-            required
-            className="w-full px-4 py-2.5 rounded-xl bg-slate-50 dark:bg-slate-900 border border-slate-200 dark:border-slate-700 text-sm text-slate-900 dark:text-white outline-none focus:ring-2 focus:ring-indigo-500"
-          />
-          <button
-            type="submit"
-            disabled={isUpdatingPassword}
-            className="w-full py-2.5 rounded-xl bg-indigo-600 hover:bg-indigo-700 text-white text-sm font-bold transition-colors disabled:opacity-50"
-          >
-            {isUpdatingPassword ? 'جاري الحفظ...' : 'حفظ كلمة المرور الجديدة'}
-          </button>
-        </form>
-      </ModalWrapper>
 
       <GoalModal
         isOpen={isGoalModalOpen}

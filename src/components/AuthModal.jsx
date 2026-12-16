@@ -73,7 +73,7 @@ export default function AuthModal({
               <span>الحساب والمزامنة السحابية</span>
             </h3>
             <p className="text-xs text-slate-500 dark:text-slate-400">
-              قاعدة بيانات فورية (Supabase Realtime) • مزامنة لحظية بين الهاتف والكمبيوتر ⚡
+              قاعدة بيانات فورية (Firebase Cloud Firestore) • مزامنة لحظية بين الهاتف والكمبيوتر ⚡
             </p>
           </div>
         </div>
@@ -109,7 +109,7 @@ export default function AuthModal({
                     : 'text-amber-700 dark:text-amber-300 bg-amber-100 dark:bg-amber-950/60'
                 }`}>
                   <CheckCircle2 className="w-3 h-3" />
-                  {isConnectedToCloud ? 'متزامن ومعزول لهذا الإيميل (Supabase ⚡)' : 'حساب محلي (بيانات على هذا الجهاز فقط)'}
+                  {isConnectedToCloud ? 'متزامن ومعزول لهذا الحساب (Firebase ⚡)' : 'حساب محلي (بيانات على هذا الجهاز فقط)'}
                 </span>
               </div>
             </div>
@@ -242,7 +242,7 @@ export default function AuthModal({
         <div className="p-3.5 rounded-xl bg-slate-50 dark:bg-slate-800/40 border border-slate-200/80 dark:border-slate-700/60 text-xs text-slate-600 dark:text-slate-300 flex items-start gap-2.5">
           <ShieldCheck className="w-4 h-4 text-emerald-500 shrink-0 mt-0.5" />
           <span className="text-[11px] leading-relaxed">
-            بيانات هذا الحساب ({userEmail}) محمية بنظام Supabase Auth وقواعد أمان الخادم (RLS)، ولا يمكن لأي مستخدم آخر الوصول إليها أو رؤيتها.
+            بيانات هذا الحساب ({userEmail}) محمية بنظام Firebase Auth وقواعد أمان Firestore Rules، ولا يمكن لأي مستخدم آخر الوصول إليها أو رؤيتها.
           </span>
         </div>
 

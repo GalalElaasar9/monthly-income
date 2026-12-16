@@ -32,16 +32,19 @@ export const defaultFirebaseConfig = {
 let app = null;
 let auth = null;
 let db = null;
+let googleProvider = null;
 
 try {
   app = getApps().length === 0 ? initializeApp(defaultFirebaseConfig) : getApp();
   auth = getAuth(app);
   db = getFirestore(app);
+  googleProvider = new GoogleAuthProvider();
+  googleProvider.setCustomParameters({ prompt: 'select_account' });
 } catch (err) {
   console.error('Firebase initialization error:', err);
 }
 
-export { app, auth, db };
+export { app, auth, db, googleProvider };
 
 export const isFirebaseConfigured = () => {
   return !!(auth && db);

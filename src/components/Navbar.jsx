@@ -238,7 +238,7 @@ export default function Navbar({
               title={
                 currentUser?.isLocalOnly
                   ? 'أنت تستخدم حساباً محلياً على هذا الجهاز فقط — انقر لربط إيميلك والمزامنة'
-                  : 'المزامنة الفورية مفعلة ومعزولة لحسابك (Supabase Realtime)'
+                  : 'المزامنة الفورية مفعلة ومعزولة لحسابك (Firebase Cloud Firestore)'
               }
             >
               <Cloud className={`w-4 h-4 ${isSyncing ? 'animate-bounce text-emerald-500' : currentUser?.isLocalOnly ? 'text-amber-600 dark:text-amber-400' : 'text-emerald-600 dark:text-emerald-400'}`} />
