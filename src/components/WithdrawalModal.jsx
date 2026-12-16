@@ -9,11 +9,13 @@ export default function WithdrawalModal({
   onSaveWithdrawal,
   editingWithdrawal,
   defaultDate,
+  wallets = [],
   currency,
   showToast
 }) {
   const [amount, setAmount] = useState('');
   const [reason, setReason] = useState('مصاريف شخصية وعائلية');
+  const [walletId, setWalletId] = useState('');
   const [date, setDate] = useState(defaultDate || new Date().toISOString().split('T')[0]);
   const [notes, setNotes] = useState('');
   const [errors, setErrors] = useState({});
@@ -26,12 +28,14 @@ export default function WithdrawalModal({
     if (editingWithdrawal) {
       setAmount(editingWithdrawal.amount ? String(editingWithdrawal.amount) : '');
       setReason(editingWithdrawal.reason || 'مصاريف شخصية وعائلية');
+      setWalletId(editingWithdrawal.walletId || '');
       setDate(editingWithdrawal.date || defaultDate);
       setNotes(editingWithdrawal.notes || '');
       setErrors({});
     } else {
       setAmount('');
       setReason('مصاريف شخصية وعائلية');
+      setWalletId(wallets[0]?.id || '');
       setDate(defaultDate || new Date().toISOString().split('T')[0]);
       setNotes('');
       setErrors({});
@@ -71,6 +75,7 @@ export default function WithdrawalModal({
       id: uniqueId,
       amount: parsedAmount,
       reason: reason.trim(),
+      walletId: walletId || null,
       date,
       notes: notes.trim(),
     });
@@ -171,6 +176,25 @@ export default function WithdrawalModal({
             ))}
           </div>
         </div>
+
+        {/* Wallet Selector */}
+        {wallets.length > 0 && (
+          <div>
+            <label className="block text-xs font-semibold text-slate-700 dark:text-slate-300 mb-1.5">
+              المحفظة / الحساب المدفوع منه
+            </label>
+            <select
+              value={walletId}
+              onChange={(e) => setWalletId(e.target.value)}
+              className="w-full px-3.5 py-2.5 rounded-xl bg-slate-50 dark:bg-slate-800/80 border border-slate-200 dark:border-slate-700 text-xs sm:text-sm font-bold text-slate-900 dark:text-white outline-none focus:ring-2 focus:ring-rose-500 transition"
+            >
+              <option value="">-- بدون تحديد محفظة --</option>
+              {wallets.map((w) => (
+                <option key={w.id} value={w.id}>{w.name}</option>
+              ))}
+            </select>
+          </div>
+        )}
 
         {/* Date */}
         <div>

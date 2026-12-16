@@ -16,6 +16,7 @@ import {
   ArrowUpRight
 } from 'lucide-react';
 import ModalWrapper from './ModalWrapper';
+import { USER_PROFILES, CURRENCIES } from '../constants';
 
 export default function AuthModal({
   isOpen,
@@ -29,11 +30,15 @@ export default function AuthModal({
   incomesCount = 0,
   studentsCount = 0,
   withdrawalsCount = 0,
+  workProfile = 'personal',
+  onChangeWorkProfile,
+  currency,
+  onChangeCurrency,
   onSaveUser,
   onLogout
 }) {
   const [name, setName] = useState(currentUser?.name || '');
-  const [role, setRole] = useState(currentUser?.role || 'معلم ومحاضر مستقل');
+  const [role, setRole] = useState(currentUser?.role || 'إدارة مالية شاملة');
 
   const handleUpdateProfile = (e) => {
     e.preventDefault();
@@ -237,6 +242,50 @@ export default function AuthModal({
             <RefreshCw className={`w-4 h-4 text-emerald-600 shrink-0 ${isSyncing ? 'animate-spin' : ''}`} />
           </button>
         </div>
+
+        {/* Profile Domain & Currency Customization */}
+        {onChangeWorkProfile && (
+          <div className="p-4 rounded-2xl bg-slate-50 dark:bg-slate-800/60 border border-slate-200 dark:border-slate-700/80 space-y-3">
+            <div>
+              <label className="block text-xs font-bold text-slate-800 dark:text-slate-200 mb-1.5">
+                مجال العمل وتخصيص الواجهة:
+              </label>
+              <select
+                value={workProfile}
+                onChange={(e) => onChangeWorkProfile(e.target.value)}
+                className="w-full px-3 py-2 rounded-xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-700 text-xs font-bold text-slate-900 dark:text-white"
+              >
+                {Object.values(USER_PROFILES).map((p) => (
+                  <option key={p.id} value={p.id}>
+                    {p.label} — {p.shortDesc}
+                  </option>
+                ))}
+              </select>
+            </div>
+
+            {onChangeCurrency && currency && (
+              <div>
+                <label className="block text-xs font-bold text-slate-800 dark:text-slate-200 mb-1.5">
+                  العملة الافتراضية للحساب:
+                </label>
+                <select
+                  value={currency.code}
+                  onChange={(e) => {
+                    const found = CURRENCIES.find((c) => c.code === e.target.value);
+                    if (found) onChangeCurrency(found);
+                  }}
+                  className="w-full px-3 py-2 rounded-xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-700 text-xs font-bold text-slate-900 dark:text-white"
+                >
+                  {CURRENCIES.map((c) => (
+                    <option key={c.code} value={c.code}>
+                      {c.name} ({c.symbol})
+                    </option>
+                  ))}
+                </select>
+              </div>
+            )}
+          </div>
+        )}
 
         {/* Security & Sync Note */}
         <div className="p-3.5 rounded-xl bg-slate-50 dark:bg-slate-800/40 border border-slate-200/80 dark:border-slate-700/60 text-xs text-slate-600 dark:text-slate-300 flex items-start gap-2.5">

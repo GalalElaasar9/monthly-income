@@ -74,14 +74,131 @@ export const ARABIC_MONTHS = [
 export const INITIAL_DATA = [];
 
 export const WITHDRAWAL_REASONS = [
-  'مصاريف شخصية وعائلية',
+  'طعام وتسوق',
+  'مواصلات وبنزين',
   'إيجار وفواتير',
   'التزامات وأقساط',
-  'سحب نقدي (كاش)',
+  'مصاريف شخصية وعائلية',
   'مشتريات وتجهيزات عمل',
+  'ترفيه وسفر',
   'طوارئ وعلاج',
+  'سحب نقدي (كاش)',
   'أخرى'
 ];
+
+export const DEFAULT_WALLETS = [
+  { id: 'wallet-cash', name: 'محفظة الكاش', type: 'cash', initialBalance: 0, color: '#10b981', notes: 'النقدية المتاحة باليد' },
+  { id: 'wallet-bank', name: 'الحساب البنكي', type: 'bank', initialBalance: 0, color: '#3b82f6', notes: 'الحساب البنكي الأساسي' },
+  { id: 'wallet-ewallet', name: 'محفظة إلكترونية / إنستاباي', type: 'ewallet', initialBalance: 0, color: '#8b5cf6', notes: 'فودافون كاش أو إنستاباي' }
+];
+
+export const WALLET_TYPES = [
+  { id: 'cash', label: 'كاش (نقدي)', icon: 'Banknote', color: '#10b981' },
+  { id: 'bank', label: 'حساب بنكي', icon: 'Landmark', color: '#3b82f6' },
+  { id: 'ewallet', label: 'محفظة إلكترونية', icon: 'Smartphone', color: '#8b5cf6' },
+  { id: 'card', label: 'بطاقة ائتمان / فيزا', icon: 'CreditCard', color: '#f59e0b' }
+];
+
+export const GOAL_COLORS = ['#10b981', '#3b82f6', '#8b5cf6', '#f59e0b', '#ec4899', '#06b6d4'];
+
+export const USER_PROFILES = {
+  personal: {
+    id: 'personal',
+    label: 'إدارة مالية شاملة',
+    shortDesc: 'دخل، مصروفات، محافظ، ميزانيات، وادخار لأي شخص',
+    defaultRole: 'إدارة مالية شخصية',
+    clientsLabel: 'العملاء والمشتركين',
+    clientSingular: 'عميل',
+    groupLabel: 'الباقة / الفئة',
+    groupPresets: [
+      { label: 'باقة شهرية', defaultFee: 500 },
+      { label: 'مشروع / خدمة', defaultFee: 1500 },
+      { label: 'اشتراك خاص', defaultFee: 300 }
+    ],
+    defaultJobs: [
+      { id: 'job-company', title: 'الدخل الأساسي / الراتب', category: 'salary', type: 'fixed', defaultAmount: 0, color: '#10b981', icon: 'Building2', description: 'الدخل الشهري الأساسي أو الراتب' },
+      { id: 'job-private', title: 'دخل إضافي / أعمال حرة', category: 'private', type: 'variable', defaultAmount: 0, color: '#f59e0b', icon: 'Laptop', description: 'أي مشاريع أو مهام جانبية' },
+      { id: 'job-invest', title: 'استثمارات وأرباح', category: 'investments', type: 'variable', defaultAmount: 0, color: '#06b6d4', icon: 'TrendingUp', description: 'عوائد شهادات أو أسهم أو أرباح' },
+      { id: 'job-online', title: 'العملاء والاشتراكات', category: 'students', type: 'students', defaultAmount: 0, color: '#8b5cf6', icon: 'Users', description: 'اشتراكات أو مستحقات دورية من عملاء' }
+    ]
+  },
+  employee: {
+    id: 'employee',
+    label: 'موظف',
+    shortDesc: 'راتب ثابت، حوافز، مصروفات شهرية، وميزانية',
+    defaultRole: 'موظف',
+    clientsLabel: 'جهات ومشتركين',
+    clientSingular: 'جهة / عميل',
+    groupLabel: 'التصنيف',
+    groupPresets: [
+      { label: 'استشارة جانبية', defaultFee: 500 },
+      { label: 'عمل إضافي', defaultFee: 1000 }
+    ],
+    defaultJobs: [
+      { id: 'job-company', title: 'الراتب الشهري', category: 'salary', type: 'fixed', defaultAmount: 0, color: '#10b981', icon: 'Building2', description: 'الراتب الثابت من جهة العمل' },
+      { id: 'job-bonus', title: 'مكافآت وأوفر تايم', category: 'bonus', type: 'variable', defaultAmount: 0, color: '#ec4899', icon: 'Award', description: 'حوافز ومكافآت وإضافي' },
+      { id: 'job-private', title: 'شغل إضافي جانبي', category: 'private', type: 'variable', defaultAmount: 0, color: '#f59e0b', icon: 'Laptop', description: 'أعمال حرة خارج أوقات الدوام' }
+    ]
+  },
+  freelancer: {
+    id: 'freelancer',
+    label: 'فريلانسر / عمل حر',
+    shortDesc: 'مشاريع، عقود عملاء شهرية، ومحافظ استلام',
+    defaultRole: 'مستقل (Freelancer)',
+    clientsLabel: 'العملاء والعقود',
+    clientSingular: 'عميل',
+    groupLabel: 'نوع التعاقد',
+    groupPresets: [
+      { label: 'عقد شهري (Retainer)', defaultFee: 3000 },
+      { label: 'مشروع متكامل', defaultFee: 5000 },
+      { label: 'صيانة ودعم', defaultFee: 1000 }
+    ],
+    defaultJobs: [
+      { id: 'job-private', title: 'مشاريع فريلانس', category: 'private', type: 'variable', defaultAmount: 0, color: '#f59e0b', icon: 'Laptop', description: 'مشاريع تسليم فردية للعملاء' },
+      { id: 'job-online', title: 'عقود واشتراكات شهرية', category: 'students', type: 'students', defaultAmount: 0, color: '#8b5cf6', icon: 'Users', description: 'عملاء بعقود متابعة شهرية ثابتة' },
+      { id: 'job-company', title: 'استشارات وتدريب', category: 'salary', type: 'variable', defaultAmount: 0, color: '#10b981', icon: 'Briefcase', description: 'جلسات استشارية وخدمات سريعة' }
+    ]
+  },
+  business: {
+    id: 'business',
+    label: 'صاحب مشروع / نشاط تجاري',
+    shortDesc: 'مبيعات، باقات مشتركين، مصاريف تشغيل، وصافي ربح',
+    defaultRole: 'صاحب مشروع',
+    clientsLabel: 'العملاء والمشتركين',
+    clientSingular: 'عميل',
+    groupLabel: 'الباقة / الفئة',
+    groupPresets: [
+      { label: 'باقة أساسية', defaultFee: 500 },
+      { label: 'باقة احترافية', defaultFee: 1200 },
+      { label: 'باقة VIP', defaultFee: 2500 }
+    ],
+    defaultJobs: [
+      { id: 'job-company', title: 'المبيعات المباشرة', category: 'salary', type: 'variable', defaultAmount: 0, color: '#10b981', icon: 'Store', description: 'إيرادات المبيعات اليومية والشهرية' },
+      { id: 'job-online', title: 'اشتراكات وباقات العملاء', category: 'students', type: 'students', defaultAmount: 0, color: '#8b5cf6', icon: 'Users', description: 'متابعة تحصيل اشتراكات العملاء' },
+      { id: 'job-private', title: 'خدمات وعقود خاصة', category: 'private', type: 'variable', defaultAmount: 0, color: '#f59e0b', icon: 'Briefcase', description: 'تعاقدات وصفقات مخصصة' },
+      { id: 'job-invest', title: 'عوائد وشراكات', category: 'investments', type: 'variable', defaultAmount: 0, color: '#06b6d4', icon: 'TrendingUp', description: 'عوائد استثمارية وتوزيعات' }
+    ]
+  },
+  teacher: {
+    id: 'teacher',
+    label: 'معلم / محاضر',
+    shortDesc: 'راتب، سناتر وأكاديميات، ومتابعة الطلاب أونلاين',
+    defaultRole: 'معلم ومحاضر',
+    clientsLabel: 'الطلاب والاشتراكات',
+    clientSingular: 'طالب',
+    groupLabel: 'المرحلة الدراسية',
+    groupPresets: [
+      { label: 'أولى ثانوي', defaultFee: 250 },
+      { label: 'تانية ثانوي', defaultFee: 300 },
+      { label: 'ثانوية عامة', defaultFee: 400 }
+    ],
+    defaultJobs: DEFAULT_JOBS
+  }
+};
+
+export const getProfileConfig = (profileId) => {
+  return USER_PROFILES[profileId] || USER_PROFILES.personal;
+};
 
 export const GRADE_OPTIONS = [
   'أولى ثانوي',

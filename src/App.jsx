@@ -8,7 +8,10 @@ import IncomeModal from './components/IncomeModal';
 import WithdrawalModal from './components/WithdrawalModal';
 import WithdrawalsList from './components/WithdrawalsList';
 import WithdrawalsPage from './components/WithdrawalsPage';
-import { Wallet, Coins, Plus, Calendar } from 'lucide-react';
+import { Wallet, Coins, Plus, Calendar, PiggyBank, Scale, BarChart3 } from 'lucide-react';
+import WalletsPage from './components/WalletsPage';
+import DebtsPage from './components/DebtsPage';
+import AnalyticsPage from './components/AnalyticsPage';
 import GoalModal from './components/GoalModal';
 import ExportModal from './components/ExportModal';
 import SmartInsights from './components/SmartInsights';
@@ -31,12 +34,14 @@ import { onAuthStateChanged, signOut } from 'firebase/auth';
 import {
   INITIAL_DATA,
   DEFAULT_JOBS,
+  DEFAULT_WALLETS,
   INITIAL_STUDENTS,
   DEFAULT_CURRENCY,
   CURRENCIES,
   CATEGORIES,
   ARABIC_MONTHS,
-  normalizeDateString
+  normalizeDateString,
+  getProfileConfig
 } from './constants';
 
 const LEGACY_DUMMY_INCOME_IDS = new Set([
@@ -109,6 +114,13 @@ const loadScopedUserData = (userId) => {
       students: [],
       withdrawals: [],
       jobs: DEFAULT_JOBS,
+      wallets: DEFAULT_WALLETS,
+      transfers: [],
+      budgets: [],
+      savingsGoals: [],
+      debts: [],
+      workProfile: 'personal',
+      currencyCode: DEFAULT_CURRENCY.code,
       monthlyGoal: 35000,
       deletedIds: new Set(),
       dirtyIds: new Set(),
@@ -141,7 +153,6 @@ const loadScopedUserData = (userId) => {
         archiveAndClearLegacyGlobalDataKeys(savedUserEmail);
         migratedFromLegacy = true;
       } else {
-        // Archive before clearing so legacy data is never lost permanently
         archiveAndClearLegacyGlobalDataKeys(savedUserEmail);
       }
     } catch {
@@ -156,6 +167,15 @@ const loadScopedUserData = (userId) => {
   const withdrawals = safeParseArray(localStorage.getItem(getScopedKey(userId, 'withdrawals')), []);
   const parsedJobs = safeParseArray(localStorage.getItem(getScopedKey(userId, 'jobs')), DEFAULT_JOBS);
   const jobs = parsedJobs.length > 0 ? parsedJobs : DEFAULT_JOBS;
+  const parsedWallets = safeParseArray(localStorage.getItem(getScopedKey(userId, 'wallets')), DEFAULT_WALLETS);
+  const wallets = parsedWallets.length > 0 ? parsedWallets : DEFAULT_WALLETS;
+  const transfers = safeParseArray(localStorage.getItem(getScopedKey(userId, 'transfers')), []);
+  const budgets = safeParseArray(localStorage.getItem(getScopedKey(userId, 'budgets')), []);
+  const savingsGoals = safeParseArray(localStorage.getItem(getScopedKey(userId, 'savingsGoals')), []);
+  const debts = safeParseArray(localStorage.getItem(getScopedKey(userId, 'debts')), []);
+  const savedProfile = localStorage.getItem(getScopedKey(userId, 'workProfile'));
+  const workProfile = savedProfile || (students.length > 0 ? 'teacher' : 'personal');
+  const currencyCode = localStorage.getItem(getScopedKey(userId, 'currencyCode')) || DEFAULT_CURRENCY.code;
   const savedGoalRaw = localStorage.getItem(getScopedKey(userId, 'goal'));
   const monthlyGoal = savedGoalRaw !== null && !isNaN(parseFloat(savedGoalRaw)) ? parseFloat(savedGoalRaw) : 35000;
   const deletedArr = safeParseArray(localStorage.getItem(getScopedKey(userId, 'deletedIds')), []);
@@ -166,6 +186,13 @@ const loadScopedUserData = (userId) => {
     students,
     withdrawals,
     jobs,
+    wallets,
+    transfers,
+    budgets,
+    savingsGoals,
+    debts,
+    workProfile,
+    currencyCode,
     monthlyGoal,
     deletedIds: new Set(deletedArr),
     dirtyIds: new Set(dirtyArr),
@@ -229,6 +256,13 @@ const computeSyncSignature = (data) => {
       students: data.students || [],
       withdrawals: data.withdrawals || [],
       jobs: data.jobs || [],
+      wallets: data.wallets || [],
+      transfers: data.transfers || [],
+      budgets: data.budgets || [],
+      savingsGoals: data.savingsGoals || [],
+      debts: data.debts || [],
+      workProfile: data.workProfile || 'personal',
+      currency: data.currency || 'EGP',
       monthlyGoal: data.monthlyGoal || 0
     });
   } catch {
@@ -331,6 +365,13 @@ export default function App() {
         students: dataPayload.students !== undefined ? dataPayload.students : studentsRef.current,
         withdrawals: dataPayload.withdrawals !== undefined ? dataPayload.withdrawals : withdrawalsRef.current,
         jobs: dataPayload.jobs !== undefined ? dataPayload.jobs : jobsRef.current,
+        wallets: dataPayload.wallets !== undefined ? dataPayload.wallets : walletsRef.current,
+        transfers: dataPayload.transfers !== undefined ? dataPayload.transfers : transfersRef.current,
+        budgets: dataPayload.budgets !== undefined ? dataPayload.budgets : budgetsRef.current,
+        savingsGoals: dataPayload.savingsGoals !== undefined ? dataPayload.savingsGoals : savingsGoalsRef.current,
+        debts: dataPayload.debts !== undefined ? dataPayload.debts : debtsRef.current,
+        workProfile: dataPayload.workProfile !== undefined ? dataPayload.workProfile : workProfileRef.current,
+        currency: dataPayload.currency !== undefined ? dataPayload.currency : currencyCodeRef.current,
         monthlyGoal: dataPayload.monthlyGoal !== undefined ? dataPayload.monthlyGoal : monthlyGoalRef.current
       });
     } catch (err) {
@@ -345,6 +386,13 @@ export default function App() {
   const [jobs, setJobs] = useState(() => initialScopedData.jobs);
   const [students, setStudents] = useState(() => initialScopedData.students);
   const [withdrawals, setWithdrawals] = useState(() => initialScopedData.withdrawals);
+  const [wallets, setWallets] = useState(() => initialScopedData.wallets);
+  const [transfers, setTransfers] = useState(() => initialScopedData.transfers);
+  const [budgets, setBudgets] = useState(() => initialScopedData.budgets);
+  const [savingsGoals, setSavingsGoals] = useState(() => initialScopedData.savingsGoals);
+  const [debts, setDebts] = useState(() => initialScopedData.debts);
+  const [workProfile, setWorkProfile] = useState(() => initialScopedData.workProfile);
+  const [currencyCode, setCurrencyCode] = useState(() => initialScopedData.currencyCode);
   const [monthlyGoal, setMonthlyGoal] = useState(() => initialScopedData.monthlyGoal);
 
   deletedIdsRef.current = initialScopedData.deletedIds;
@@ -358,8 +406,24 @@ export default function App() {
   studentsRef.current = students;
   const withdrawalsRef = useRef(withdrawals);
   withdrawalsRef.current = withdrawals;
+  const walletsRef = useRef(wallets);
+  walletsRef.current = wallets;
+  const transfersRef = useRef(transfers);
+  transfersRef.current = transfers;
+  const budgetsRef = useRef(budgets);
+  budgetsRef.current = budgets;
+  const savingsGoalsRef = useRef(savingsGoals);
+  savingsGoalsRef.current = savingsGoals;
+  const debtsRef = useRef(debts);
+  debtsRef.current = debts;
+  const workProfileRef = useRef(workProfile);
+  workProfileRef.current = workProfile;
+  const currencyCodeRef = useRef(currencyCode);
+  currencyCodeRef.current = currencyCode;
   const monthlyGoalRef = useRef(monthlyGoal);
   monthlyGoalRef.current = monthlyGoal;
+
+  const profileConfig = useMemo(() => getProfileConfig(workProfile), [workProfile]);
 
   // 8. Selected Month (YYYY-MM) - Persisted across page refreshes, defaults to current month
   const [selectedMonth, setSelectedMonth] = useState(() => {
@@ -383,8 +447,11 @@ export default function App() {
     } catch (e) {}
   }, [selectedMonth]);
 
-  // 9. Fixed Currency: Egyptian Pound (ج.م)
-  const currency = DEFAULT_CURRENCY;
+  // 9. Active Currency (Persisted per account)
+  const currency = useMemo(
+    () => CURRENCIES.find((c) => c.code === currencyCode) || DEFAULT_CURRENCY,
+    [currencyCode]
+  );
 
   // 10. Dark Mode State
   const [darkMode, setDarkMode] = useState(() => {
@@ -571,6 +638,11 @@ export default function App() {
       studentsRef.current = [];
       withdrawalsRef.current = [];
       jobsRef.current = DEFAULT_JOBS;
+      walletsRef.current = DEFAULT_WALLETS;
+      transfersRef.current = [];
+      budgetsRef.current = [];
+      savingsGoalsRef.current = [];
+      debtsRef.current = [];
       monthlyGoalRef.current = 35000;
       deletedIdsRef.current = new Set();
       dirtyIdsRef.current = new Set();
@@ -580,6 +652,11 @@ export default function App() {
       setStudents([]);
       setWithdrawals([]);
       setJobs(DEFAULT_JOBS);
+      setWallets(DEFAULT_WALLETS);
+      setTransfers([]);
+      setBudgets([]);
+      setSavingsGoals([]);
+      setDebts([]);
       setMonthlyGoal(35000);
       setIsSyncing(false);
       setIsInitialCloudLoaded(false);
@@ -592,6 +669,13 @@ export default function App() {
     studentsRef.current = scopedData.students;
     withdrawalsRef.current = scopedData.withdrawals;
     jobsRef.current = scopedData.jobs;
+    walletsRef.current = scopedData.wallets;
+    transfersRef.current = scopedData.transfers;
+    budgetsRef.current = scopedData.budgets;
+    savingsGoalsRef.current = scopedData.savingsGoals;
+    debtsRef.current = scopedData.debts;
+    workProfileRef.current = currentUser?.workProfile || scopedData.workProfile;
+    currencyCodeRef.current = scopedData.currencyCode;
     monthlyGoalRef.current = scopedData.monthlyGoal;
     deletedIdsRef.current = scopedData.deletedIds;
     dirtyIdsRef.current = scopedData.dirtyIds;
@@ -601,6 +685,13 @@ export default function App() {
     setStudents(scopedData.students);
     setWithdrawals(scopedData.withdrawals);
     setJobs(scopedData.jobs);
+    setWallets(scopedData.wallets);
+    setTransfers(scopedData.transfers);
+    setBudgets(scopedData.budgets);
+    setSavingsGoals(scopedData.savingsGoals);
+    setDebts(scopedData.debts);
+    setWorkProfile(workProfileRef.current);
+    setCurrencyCode(scopedData.currencyCode);
     setMonthlyGoal(scopedData.monthlyGoal);
 
     // Local-only mode or unverified session stays strictly on-device
@@ -639,12 +730,23 @@ export default function App() {
           } catch {}
         }
 
-        const hasLocalData = localIncomes.length > 0 || localStudents.length > 0 || localWithdrawals.length > 0;
+        const hasLocalData =
+          localIncomes.length > 0 ||
+          localStudents.length > 0 ||
+          localWithdrawals.length > 0 ||
+          scopedData.transfers.length > 0 ||
+          scopedData.budgets.length > 0 ||
+          scopedData.savingsGoals.length > 0 ||
+          scopedData.debts.length > 0;
         const hasRemoteRecords = Boolean(
           remoteData && (
             (Array.isArray(remoteData.incomes) && remoteData.incomes.length > 0) ||
             (Array.isArray(remoteData.students) && remoteData.students.length > 0) ||
-            (Array.isArray(remoteData.withdrawals) && remoteData.withdrawals.length > 0)
+            (Array.isArray(remoteData.withdrawals) && remoteData.withdrawals.length > 0) ||
+            (Array.isArray(remoteData.wallets) && remoteData.wallets.length > 0) ||
+            (Array.isArray(remoteData.savingsGoals) && remoteData.savingsGoals.length > 0) ||
+            (Array.isArray(remoteData.debts) && remoteData.debts.length > 0) ||
+            (Array.isArray(remoteData.budgets) && remoteData.budgets.length > 0)
           )
         );
 
@@ -655,6 +757,16 @@ export default function App() {
           const nextIncomes = mergeInitialLists(remoteData?.incomes, localIncomes, dirtySet, delSet);
           const nextStudents = mergeInitialLists(remoteData?.students, localStudents, dirtySet, delSet);
           const nextWithdrawals = mergeInitialLists(remoteData?.withdrawals, localWithdrawals, dirtySet, delSet);
+          const nextWallets =
+            Array.isArray(remoteData?.wallets) && remoteData.wallets.length > 0
+              ? mergeInitialLists(remoteData.wallets, scopedData.wallets, dirtySet, delSet)
+              : scopedData.wallets;
+          const nextTransfers = mergeInitialLists(remoteData?.transfers, scopedData.transfers, dirtySet, delSet);
+          const nextBudgets = mergeInitialLists(remoteData?.budgets, scopedData.budgets, dirtySet, delSet);
+          const nextSavings = mergeInitialLists(remoteData?.savingsGoals, scopedData.savingsGoals, dirtySet, delSet);
+          const nextDebts = mergeInitialLists(remoteData?.debts, scopedData.debts, dirtySet, delSet);
+          const nextProfile = remoteData?.workProfile || workProfileRef.current;
+          const nextCurrency = remoteData?.currency || scopedData.currencyCode;
           const nextJobs =
             (remoteData?.jobs && remoteData.jobs.length > 0)
               ? remoteData.jobs
@@ -665,18 +777,39 @@ export default function App() {
           studentsRef.current = nextStudents;
           withdrawalsRef.current = nextWithdrawals;
           jobsRef.current = nextJobs;
+          walletsRef.current = nextWallets;
+          transfersRef.current = nextTransfers;
+          budgetsRef.current = nextBudgets;
+          savingsGoalsRef.current = nextSavings;
+          debtsRef.current = nextDebts;
+          workProfileRef.current = nextProfile;
+          currencyCodeRef.current = nextCurrency;
           monthlyGoalRef.current = nextGoal;
 
           setIncomes(nextIncomes);
           setStudents(nextStudents);
           setWithdrawals(nextWithdrawals);
           setJobs(nextJobs);
+          setWallets(nextWallets);
+          setTransfers(nextTransfers);
+          setBudgets(nextBudgets);
+          setSavingsGoals(nextSavings);
+          setDebts(nextDebts);
+          setWorkProfile(nextProfile);
+          setCurrencyCode(nextCurrency);
           setMonthlyGoal(nextGoal);
 
           saveScopedKey(userId, 'incomes', nextIncomes);
           saveScopedKey(userId, 'students', nextStudents);
           saveScopedKey(userId, 'withdrawals', nextWithdrawals);
           saveScopedKey(userId, 'jobs', nextJobs);
+          saveScopedKey(userId, 'wallets', nextWallets);
+          saveScopedKey(userId, 'transfers', nextTransfers);
+          saveScopedKey(userId, 'budgets', nextBudgets);
+          saveScopedKey(userId, 'savingsGoals', nextSavings);
+          saveScopedKey(userId, 'debts', nextDebts);
+          saveScopedKey(userId, 'workProfile', nextProfile);
+          saveScopedKey(userId, 'currencyCode', nextCurrency);
           saveScopedKey(userId, 'goal', String(nextGoal));
 
           const mergedSig = computeSyncSignature({
@@ -684,6 +817,13 @@ export default function App() {
             students: nextStudents,
             withdrawals: nextWithdrawals,
             jobs: nextJobs,
+            wallets: nextWallets,
+            transfers: nextTransfers,
+            budgets: nextBudgets,
+            savingsGoals: nextSavings,
+            debts: nextDebts,
+            workProfile: nextProfile,
+            currency: nextCurrency,
             monthlyGoal: nextGoal
           });
           lastSyncedSignatureRef.current = mergedSig;
@@ -693,6 +833,13 @@ export default function App() {
             students: remoteData.students || [],
             withdrawals: remoteData.withdrawals || [],
             jobs: (remoteData.jobs && remoteData.jobs.length > 0) ? remoteData.jobs : localJobs,
+            wallets: remoteData.wallets || scopedData.wallets,
+            transfers: remoteData.transfers || [],
+            budgets: remoteData.budgets || [],
+            savingsGoals: remoteData.savingsGoals || [],
+            debts: remoteData.debts || [],
+            workProfile: remoteData.workProfile || workProfileRef.current,
+            currency: remoteData.currency || scopedData.currencyCode,
             monthlyGoal: remoteData.monthlyGoal || localGoal
           }) : '';
 
@@ -704,8 +851,14 @@ export default function App() {
               students: nextStudents,
               withdrawals: nextWithdrawals,
               jobs: nextJobs,
-              monthlyGoal: nextGoal,
-              currency: currency.code
+              wallets: nextWallets,
+              transfers: nextTransfers,
+              budgets: nextBudgets,
+              savingsGoals: nextSavings,
+              debts: nextDebts,
+              workProfile: nextProfile,
+              currency: nextCurrency,
+              monthlyGoal: nextGoal
             });
             dirtyIdsRef.current.clear();
             persistDirtyIds(userId);
@@ -742,6 +895,23 @@ export default function App() {
       const nextJobs = (Array.isArray(remoteData.jobs) && remoteData.jobs.length > 0)
         ? remoteData.jobs
         : jobsRef.current;
+      const nextWallets = Array.isArray(remoteData.wallets) && remoteData.wallets.length > 0
+        ? reconcileRemoteList(remoteData.wallets, walletsRef.current, dirtySet, delSet)
+        : walletsRef.current;
+      const nextTransfers = Array.isArray(remoteData.transfers)
+        ? reconcileRemoteList(remoteData.transfers, transfersRef.current, dirtySet, delSet)
+        : transfersRef.current;
+      const nextBudgets = Array.isArray(remoteData.budgets)
+        ? reconcileRemoteList(remoteData.budgets, budgetsRef.current, dirtySet, delSet)
+        : budgetsRef.current;
+      const nextSavings = Array.isArray(remoteData.savingsGoals)
+        ? reconcileRemoteList(remoteData.savingsGoals, savingsGoalsRef.current, dirtySet, delSet)
+        : savingsGoalsRef.current;
+      const nextDebts = Array.isArray(remoteData.debts)
+        ? reconcileRemoteList(remoteData.debts, debtsRef.current, dirtySet, delSet)
+        : debtsRef.current;
+      const nextProfile = remoteData.workProfile || workProfileRef.current;
+      const nextCurrency = remoteData.currency || currencyCodeRef.current;
       const nextGoal = remoteData.monthlyGoal || monthlyGoalRef.current;
 
       // Ignore self-echo when nothing actually changed
@@ -750,6 +920,13 @@ export default function App() {
         students: nextStudents,
         withdrawals: nextWithdrawals,
         jobs: nextJobs,
+        wallets: nextWallets,
+        transfers: nextTransfers,
+        budgets: nextBudgets,
+        savingsGoals: nextSavings,
+        debts: nextDebts,
+        workProfile: nextProfile,
+        currency: nextCurrency,
         monthlyGoal: nextGoal
       });
       if (incomingSignature && incomingSignature === lastSyncedSignatureRef.current && dirtySet.size === 0) {
@@ -777,6 +954,41 @@ export default function App() {
         jobsRef.current = nextJobs;
         setJobs(nextJobs);
         saveScopedKey(userId, 'jobs', nextJobs);
+      }
+      if (Array.isArray(remoteData.wallets) && remoteData.wallets.length > 0) {
+        walletsRef.current = nextWallets;
+        setWallets(nextWallets);
+        saveScopedKey(userId, 'wallets', nextWallets);
+      }
+      if (Array.isArray(remoteData.transfers)) {
+        transfersRef.current = nextTransfers;
+        setTransfers(nextTransfers);
+        saveScopedKey(userId, 'transfers', nextTransfers);
+      }
+      if (Array.isArray(remoteData.budgets)) {
+        budgetsRef.current = nextBudgets;
+        setBudgets(nextBudgets);
+        saveScopedKey(userId, 'budgets', nextBudgets);
+      }
+      if (Array.isArray(remoteData.savingsGoals)) {
+        savingsGoalsRef.current = nextSavings;
+        setSavingsGoals(nextSavings);
+        saveScopedKey(userId, 'savingsGoals', nextSavings);
+      }
+      if (Array.isArray(remoteData.debts)) {
+        debtsRef.current = nextDebts;
+        setDebts(nextDebts);
+        saveScopedKey(userId, 'debts', nextDebts);
+      }
+      if (remoteData.workProfile) {
+        workProfileRef.current = nextProfile;
+        setWorkProfile(nextProfile);
+        saveScopedKey(userId, 'workProfile', nextProfile);
+      }
+      if (remoteData.currency) {
+        currencyCodeRef.current = nextCurrency;
+        setCurrencyCode(nextCurrency);
+        saveScopedKey(userId, 'currencyCode', nextCurrency);
       }
       if (remoteData.monthlyGoal) {
         monthlyGoalRef.current = nextGoal;
@@ -807,8 +1019,14 @@ export default function App() {
         jobs: jobsRef.current,
         students: studentsRef.current,
         withdrawals: withdrawalsRef.current,
+        wallets: walletsRef.current,
+        transfers: transfersRef.current,
+        budgets: budgetsRef.current,
+        savingsGoals: savingsGoalsRef.current,
+        debts: debtsRef.current,
+        workProfile: workProfileRef.current,
         monthlyGoal: monthlyGoalRef.current,
-        currency: currency.code
+        currency: currencyCodeRef.current
       };
 
       await syncUserDataToCloud(syncId, {
@@ -845,6 +1063,16 @@ export default function App() {
         const nextIncomes = mergeInitialLists(remoteData?.incomes, incomesRef.current, dirtyIdsRef.current, deletedIdsRef.current);
         const nextStudents = mergeInitialLists(remoteData?.students, studentsRef.current, dirtyIdsRef.current, deletedIdsRef.current);
         const nextWithdrawals = mergeInitialLists(remoteData?.withdrawals, withdrawalsRef.current, dirtyIdsRef.current, deletedIdsRef.current);
+        const nextWallets =
+          Array.isArray(remoteData?.wallets) && remoteData.wallets.length > 0
+            ? mergeInitialLists(remoteData.wallets, walletsRef.current, dirtyIdsRef.current, deletedIdsRef.current)
+            : walletsRef.current;
+        const nextTransfers = mergeInitialLists(remoteData?.transfers, transfersRef.current, dirtyIdsRef.current, deletedIdsRef.current);
+        const nextBudgets = mergeInitialLists(remoteData?.budgets, budgetsRef.current, dirtyIdsRef.current, deletedIdsRef.current);
+        const nextSavings = mergeInitialLists(remoteData?.savingsGoals, savingsGoalsRef.current, dirtyIdsRef.current, deletedIdsRef.current);
+        const nextDebts = mergeInitialLists(remoteData?.debts, debtsRef.current, dirtyIdsRef.current, deletedIdsRef.current);
+        const nextProfile = remoteData?.workProfile || workProfileRef.current;
+        const nextCurrency = remoteData?.currency || currencyCodeRef.current;
         const nextJobs =
           (remoteData?.jobs && remoteData.jobs.length > 0)
             ? remoteData.jobs
@@ -855,6 +1083,13 @@ export default function App() {
         studentsRef.current = nextStudents;
         withdrawalsRef.current = nextWithdrawals;
         jobsRef.current = nextJobs;
+        walletsRef.current = nextWallets;
+        transfersRef.current = nextTransfers;
+        budgetsRef.current = nextBudgets;
+        savingsGoalsRef.current = nextSavings;
+        debtsRef.current = nextDebts;
+        workProfileRef.current = nextProfile;
+        currencyCodeRef.current = nextCurrency;
         monthlyGoalRef.current = nextGoal;
         dirtyIdsRef.current.clear();
         persistDirtyIds(userId);
@@ -863,12 +1098,26 @@ export default function App() {
         setStudents(nextStudents);
         setWithdrawals(nextWithdrawals);
         setJobs(nextJobs);
+        setWallets(nextWallets);
+        setTransfers(nextTransfers);
+        setBudgets(nextBudgets);
+        setSavingsGoals(nextSavings);
+        setDebts(nextDebts);
+        setWorkProfile(nextProfile);
+        setCurrencyCode(nextCurrency);
         setMonthlyGoal(nextGoal);
 
         saveScopedKey(userId, 'incomes', nextIncomes);
         saveScopedKey(userId, 'students', nextStudents);
         saveScopedKey(userId, 'withdrawals', nextWithdrawals);
         saveScopedKey(userId, 'jobs', nextJobs);
+        saveScopedKey(userId, 'wallets', nextWallets);
+        saveScopedKey(userId, 'transfers', nextTransfers);
+        saveScopedKey(userId, 'budgets', nextBudgets);
+        saveScopedKey(userId, 'savingsGoals', nextSavings);
+        saveScopedKey(userId, 'debts', nextDebts);
+        saveScopedKey(userId, 'workProfile', nextProfile);
+        saveScopedKey(userId, 'currencyCode', nextCurrency);
         saveScopedKey(userId, 'goal', String(nextGoal));
 
         lastSyncedSignatureRef.current = computeSyncSignature({
@@ -876,10 +1125,17 @@ export default function App() {
           students: nextStudents,
           withdrawals: nextWithdrawals,
           jobs: nextJobs,
+          wallets: nextWallets,
+          transfers: nextTransfers,
+          budgets: nextBudgets,
+          savingsGoals: nextSavings,
+          debts: nextDebts,
+          workProfile: nextProfile,
+          currency: nextCurrency,
           monthlyGoal: nextGoal
         });
 
-        showToast(`تم تحديث وجلب البيانات من السحابة بنجاح (${nextIncomes.length} إيراد، ${nextStudents.length} طالب)! 🔄`, 'success');
+        showToast(`تم تحديث وجلب كافة البيانات من السحابة بنجاح (${nextIncomes.length} إيراد، ${nextWithdrawals.length} سحب، ${nextWallets.length} محافظ)! 🔄`, 'success');
       } else {
         showToast('لم يتم العثور على بيانات مخزنة في السحابة لهذا الحساب.', 'info');
       }
@@ -1314,6 +1570,124 @@ export default function App() {
     setIsIncomeModalOpen(true);
   };
 
+  // Generic scoped list upsert & delete helpers for Wallets, Transfers, Budgets, Savings Goals, Debts
+  const upsertScopedItem = (refObj, setter, storageKey, payloadKey, item, toastMsg) => {
+    const userId = activeUserIdRef.current;
+    const prev = refObj.current;
+    const idx = prev.findIndex((x) => x.id === item.id);
+    const updated = idx >= 0 ? prev.map((x, i) => (i === idx ? item : x)) : [item, ...prev];
+    deletedIdsRef.current.delete(item.id);
+    dirtyIdsRef.current.add(item.id);
+    refObj.current = updated;
+    setter(updated);
+    saveScopedKey(userId, storageKey, updated);
+    saveScopedKey(userId, 'deletedIds', Array.from(deletedIdsRef.current).slice(-500));
+    persistDirtyIds(userId);
+    syncToAllBackends({ [payloadKey]: updated }, [item.id]);
+    if (toastMsg) showToast(toastMsg, 'success');
+  };
+
+  const deleteScopedItem = (refObj, setter, storageKey, payloadKey, id, toastMsg) => {
+    const userId = activeUserIdRef.current;
+    deletedIdsRef.current.add(id);
+    dirtyIdsRef.current.delete(id);
+    const updated = refObj.current.filter((x) => x.id !== id);
+    refObj.current = updated;
+    setter(updated);
+    saveScopedKey(userId, storageKey, updated);
+    saveScopedKey(userId, 'deletedIds', Array.from(deletedIdsRef.current).slice(-500));
+    persistDirtyIds(userId);
+    syncToAllBackends({ [payloadKey]: updated });
+    if (toastMsg) showToast(toastMsg, 'info');
+  };
+
+  const handleRecordDebtPayment = (debt, amt, walletId, recordInLedger) => {
+    const userId = activeUserIdRef.current;
+    const total = parseFloat(debt.totalAmount) || 0;
+    const newPaid = Math.min(total, (parseFloat(debt.paidAmount) || 0) + amt);
+    const updatedDebt = { ...debt, paidAmount: newPaid, status: newPaid >= total ? 'settled' : 'active' };
+    const updatedDebts = debtsRef.current.map((d) => (d.id === debt.id ? updatedDebt : d));
+    dirtyIdsRef.current.add(debt.id);
+    debtsRef.current = updatedDebts;
+    setDebts(updatedDebts);
+    saveScopedKey(userId, 'debts', updatedDebts);
+
+    const today = new Date().toISOString().split('T')[0];
+    const patch = { debts: updatedDebts };
+
+    if (recordInLedger) {
+      if (debt.type === 'owed_by_me') {
+        const wth = {
+          id: createUniqueId('wth'),
+          amount: amt,
+          reason: 'التزامات وأقساط',
+          walletId: walletId || null,
+          date: today,
+          notes: `سداد: ${debt.title}${debt.personName ? ` (${debt.personName})` : ''}`
+        };
+        const updatedW = [wth, ...withdrawalsRef.current];
+        dirtyIdsRef.current.add(wth.id);
+        withdrawalsRef.current = updatedW;
+        setWithdrawals(updatedW);
+        saveScopedKey(userId, 'withdrawals', updatedW);
+        patch.withdrawals = updatedW;
+      } else {
+        const inc = {
+          id: createUniqueId('inc'),
+          jobId: jobsRef.current[0]?.id || 'job-company',
+          walletId: walletId || null,
+          title: `تحصيل: ${debt.title}`,
+          amount: amt,
+          category: 'other',
+          date: today,
+          status: 'received',
+          isRecurring: false,
+          client: debt.personName || '',
+          notes: 'تحصيل مستحقات مسجلة'
+        };
+        const updatedInc = [inc, ...incomesRef.current];
+        dirtyIdsRef.current.add(inc.id);
+        incomesRef.current = updatedInc;
+        setIncomes(updatedInc);
+        saveScopedKey(userId, 'incomes', updatedInc);
+        patch.incomes = updatedInc;
+      }
+    }
+
+    persistDirtyIds(userId);
+    syncToAllBackends(patch);
+    showToast(debt.type === 'owed_by_me' ? 'تم تسجيل السداد وتحديث الالتزام' : 'تم تسجيل التحصيل بنجاح', 'success');
+  };
+
+  const handleChangeWorkProfile = (nextProfile) => {
+    const userId = activeUserIdRef.current;
+    workProfileRef.current = nextProfile;
+    setWorkProfile(nextProfile);
+    saveScopedKey(userId, 'workProfile', nextProfile);
+
+    const patch = { workProfile: nextProfile };
+    // Apply profile's default income sources only if user has no recorded activity yet
+    if (incomesRef.current.length === 0 && studentsRef.current.length === 0 && withdrawalsRef.current.length === 0) {
+      const nextJobs = getProfileConfig(nextProfile).defaultJobs;
+      jobsRef.current = nextJobs;
+      setJobs(nextJobs);
+      saveScopedKey(userId, 'jobs', nextJobs);
+      patch.jobs = nextJobs;
+    }
+
+    syncToAllBackends(patch);
+    showToast(`تم تخصيص الواجهة لوضع: ${getProfileConfig(nextProfile).label}`, 'success');
+  };
+
+  const handleChangeCurrency = (curObj) => {
+    const userId = activeUserIdRef.current;
+    currencyCodeRef.current = curObj.code;
+    setCurrencyCode(curObj.code);
+    saveScopedKey(userId, 'currencyCode', curObj.code);
+    syncToAllBackends({ currency: curObj.code });
+    showToast(`تم تغيير العملة إلى ${curObj.name} (${curObj.symbol})`, 'success');
+  };
+
   // Logout Handler (Wipes active session & in-memory state cleanly to prevent cross-account leaks)
   const handleLogout = () => {
     setIsAuthModalOpen(false);
@@ -1348,6 +1722,11 @@ export default function App() {
         studentsRef.current = [];
         withdrawalsRef.current = [];
         jobsRef.current = DEFAULT_JOBS;
+        walletsRef.current = DEFAULT_WALLETS;
+        transfersRef.current = [];
+        budgetsRef.current = [];
+        savingsGoalsRef.current = [];
+        debtsRef.current = [];
         monthlyGoalRef.current = 35000;
         deletedIdsRef.current = new Set();
         dirtyIdsRef.current = new Set();
@@ -1357,6 +1736,11 @@ export default function App() {
         setStudents([]);
         setWithdrawals([]);
         setJobs(DEFAULT_JOBS);
+        setWallets(DEFAULT_WALLETS);
+        setTransfers([]);
+        setBudgets([]);
+        setSavingsGoals([]);
+        setDebts([]);
         setMonthlyGoal(35000);
         setCloudUser(null);
         setCurrentUser(null);
@@ -1379,6 +1763,17 @@ export default function App() {
           onLoginSuccess={(user, fbUser) => {
             setIsAuthModalOpen(false);
             setIsFirebaseModalOpen(false);
+            if (user?.workProfile) {
+              workProfileRef.current = user.workProfile;
+              setWorkProfile(user.workProfile);
+              saveScopedKey(user.email, 'workProfile', user.workProfile);
+              if (incomesRef.current.length === 0 && studentsRef.current.length === 0) {
+                const profJobs = getProfileConfig(user.workProfile).defaultJobs;
+                jobsRef.current = profJobs;
+                setJobs(profJobs);
+                saveScopedKey(user.email, 'jobs', profJobs);
+              }
+            }
             if (fbUser) setCloudUser(fbUser);
             setCurrentUser(user);
           }}
@@ -1446,48 +1841,41 @@ export default function App() {
       {/* Main Content */}
       <main className="flex-1 max-w-[1550px] w-full mx-auto px-3 sm:px-6 lg:px-8 xl:px-10 py-5 sm:py-8 animate-fade-in">
         
-        {/* Top Page Navigation Tabs */}
-        <div className="flex items-center justify-between gap-3 mb-6 flex-wrap">
-          <div className="flex w-full sm:w-auto p-1.5 bg-slate-200/70 dark:bg-slate-900/90 rounded-2xl border border-slate-200/80 dark:border-slate-800 shadow-inner">
-            <button
-              type="button"
-              onClick={() => handleSwitchTab('incomes')}
-              className={`flex-1 sm:flex-initial flex items-center justify-center gap-1.5 sm:gap-2 px-3 sm:px-6 py-2.5 rounded-xl text-xs sm:text-sm font-bold transition-all active:scale-95 ${
-                activeTab === 'incomes'
-                  ? 'bg-white dark:bg-slate-800 text-emerald-600 dark:text-emerald-400 shadow-md shadow-slate-900/5 ring-1 ring-slate-900/5'
-                  : 'text-slate-600 dark:text-slate-400 hover:text-slate-900 dark:hover:text-white'
-              }`}
-            >
-              <Wallet className="w-4 h-4 shrink-0" />
-              <span>الإيرادات والدخل</span>
-              <span className={`text-[10px] px-2 py-0.5 rounded-full font-bold ${
-                activeTab === 'incomes'
-                  ? 'bg-emerald-100 text-emerald-700 dark:bg-emerald-950/80 dark:text-emerald-300'
-                  : 'bg-slate-300/60 dark:bg-slate-700 text-slate-600 dark:text-slate-400'
-              }`}>
-                {currentMonthIncomes.length}
-              </span>
-            </button>
-
-            <button
-              type="button"
-              onClick={() => handleSwitchTab('withdrawals')}
-              className={`flex-1 sm:flex-initial flex items-center justify-center gap-1.5 sm:gap-2 px-3 sm:px-6 py-2.5 rounded-xl text-xs sm:text-sm font-bold transition-all active:scale-95 ${
-                activeTab === 'withdrawals'
-                  ? 'bg-white dark:bg-slate-800 text-rose-600 dark:text-rose-400 shadow-md shadow-slate-900/5 ring-1 ring-slate-900/5'
-                  : 'text-slate-600 dark:text-slate-400 hover:text-slate-900 dark:hover:text-white'
-              }`}
-            >
-              <Coins className="w-4 h-4 shrink-0" />
-              <span>المسحوبات والمصروفات</span>
-              <span className={`text-[10px] px-2 py-0.5 rounded-full font-bold ${
-                activeTab === 'withdrawals'
-                  ? 'bg-rose-100 text-rose-700 dark:bg-rose-950/80 dark:text-rose-300'
-                  : 'bg-slate-300/60 dark:bg-slate-700 text-slate-600 dark:text-slate-400'
-              }`}>
-                {currentMonthWithdrawals.length}
-              </span>
-            </button>
+        {/* Top Page Navigation Tabs (5 Comprehensive Modules) */}
+        <div className="mb-6 overflow-x-auto pb-1">
+          <div className="inline-flex min-w-full sm:min-w-0 p-1.5 bg-slate-200/70 dark:bg-slate-900/90 rounded-2xl border border-slate-200/80 dark:border-slate-800 shadow-inner gap-1">
+            {[
+              { id: 'incomes', label: 'الإيرادات والدخل', icon: Wallet, count: currentMonthIncomes.length, activeCls: 'text-emerald-600 dark:text-emerald-400', badgeCls: 'bg-emerald-100 text-emerald-700 dark:bg-emerald-950/80 dark:text-emerald-300' },
+              { id: 'withdrawals', label: 'المسحوبات والميزانية', icon: Coins, count: currentMonthWithdrawals.length, activeCls: 'text-rose-600 dark:text-rose-400', badgeCls: 'bg-rose-100 text-rose-700 dark:bg-rose-950/80 dark:text-rose-300' },
+              { id: 'wallets', label: 'المحافظ والأهداف', icon: PiggyBank, count: wallets.length, activeCls: 'text-indigo-600 dark:text-indigo-400', badgeCls: 'bg-indigo-100 text-indigo-700 dark:bg-indigo-950/80 dark:text-indigo-300' },
+              { id: 'debts', label: 'الديون والأقساط', icon: Scale, count: debts.filter((d) => (parseFloat(d.totalAmount) || 0) > (parseFloat(d.paidAmount) || 0)).length, activeCls: 'text-amber-600 dark:text-amber-400', badgeCls: 'bg-amber-100 text-amber-700 dark:bg-amber-950/80 dark:text-amber-300' },
+              { id: 'analytics', label: 'التقارير السنوية', icon: BarChart3, count: null, activeCls: 'text-blue-600 dark:text-blue-400', badgeCls: '' }
+            ].map((tab) => {
+              const IconComp = tab.icon;
+              const isActive = activeTab === tab.id;
+              return (
+                <button
+                  key={tab.id}
+                  type="button"
+                  onClick={() => handleSwitchTab(tab.id)}
+                  className={`flex-1 sm:flex-initial flex items-center justify-center gap-1.5 px-3 sm:px-4 py-2.5 rounded-xl text-xs sm:text-sm font-bold transition-all active:scale-95 whitespace-nowrap ${
+                    isActive
+                      ? `bg-white dark:bg-slate-800 ${tab.activeCls} shadow-md shadow-slate-900/5 ring-1 ring-slate-900/5`
+                      : 'text-slate-600 dark:text-slate-400 hover:text-slate-900 dark:hover:text-white'
+                  }`}
+                >
+                  <IconComp className="w-4 h-4 shrink-0" />
+                  <span>{tab.label}</span>
+                  {tab.count !== null && (
+                    <span className={`text-[10px] px-2 py-0.5 rounded-full font-bold ${
+                      isActive ? tab.badgeCls : 'bg-slate-300/60 dark:bg-slate-700 text-slate-600 dark:text-slate-400'
+                    }`}>
+                      {tab.count}
+                    </span>
+                  )}
+                </button>
+              );
+            })}
           </div>
         </div>
 
@@ -1537,11 +1925,12 @@ export default function App() {
               itemCount={itemCount}
             />
 
-            {/* Specialized Job Breakdown Cards (Company, Center, Online Students, Private Work) */}
+            {/* Specialized Income Sources Cards */}
             <JobsSummaryCards
               jobs={jobs}
               currentMonthIncomes={currentMonthIncomes}
               students={students}
+              profileConfig={profileConfig}
               currency={currency}
               onOpenAddJob={() => {
                 setEditingJob(null);
@@ -1555,11 +1944,14 @@ export default function App() {
               onOpenAddIncomeWithJob={handleOpenAddIncomeWithJob}
             />
 
-            {/* Smart Financial Insights */}
+            {/* Smart Financial Insights & Proactive Alerts */}
             <SmartInsights
               receivedTotal={receivedTotal}
               overallTotal={overallTotal}
               incomes={currentMonthIncomes}
+              withdrawals={currentMonthWithdrawals}
+              budgets={budgets}
+              debts={debts}
               currency={currency}
               categoryBreakdown={categoryBreakdown}
             />
@@ -1603,10 +1995,13 @@ export default function App() {
               }}
             />
           </>
-        ) : (
-          /* Dedicated Withdrawals Page */
+        ) : activeTab === 'withdrawals' ? (
+          /* Dedicated Withdrawals & Monthly Budgets Page */
           <WithdrawalsPage
             withdrawals={currentMonthWithdrawals}
+            budgets={budgets}
+            onSaveBudget={(item) => upsertScopedItem(budgetsRef, setBudgets, 'budgets', 'budgets', item, 'تم حفظ حد الميزانية بنجاح')}
+            onDeleteBudget={(id) => deleteScopedItem(budgetsRef, setBudgets, 'budgets', 'budgets', id, 'تم حذف بند الميزانية')}
             receivedTotal={receivedTotal}
             netRemaining={netRemaining}
             currentMonthName={currentMonthName}
@@ -1624,6 +2019,43 @@ export default function App() {
             onSwitchToIncomes={() => handleSwitchTab('incomes')}
             openConfirm={openConfirm}
             showToast={showToast}
+          />
+        ) : activeTab === 'wallets' ? (
+          <WalletsPage
+            wallets={wallets}
+            transfers={transfers}
+            savingsGoals={savingsGoals}
+            incomes={incomes}
+            withdrawals={withdrawals}
+            currency={currency}
+            onSaveWallet={(item) => upsertScopedItem(walletsRef, setWallets, 'wallets', 'wallets', item, 'تم حفظ المحفظة بنجاح')}
+            onDeleteWallet={(id) => deleteScopedItem(walletsRef, setWallets, 'wallets', 'wallets', id, 'تم حذف المحفظة')}
+            onSaveTransfer={(item) => upsertScopedItem(transfersRef, setTransfers, 'transfers', 'transfers', item, 'تم تنفيذ التحويل بين المحافظ بنجاح')}
+            onDeleteTransfer={(id) => deleteScopedItem(transfersRef, setTransfers, 'transfers', 'transfers', id, 'تم حذف التحويل')}
+            onSaveGoalItem={(item) => upsertScopedItem(savingsGoalsRef, setSavingsGoals, 'savingsGoals', 'savingsGoals', item, 'تم تحديث هدف الادخار بنجاح')}
+            onDeleteGoalItem={(id) => deleteScopedItem(savingsGoalsRef, setSavingsGoals, 'savingsGoals', 'savingsGoals', id, 'تم حذف هدف الادخار')}
+            openConfirm={openConfirm}
+            showToast={showToast}
+          />
+        ) : activeTab === 'debts' ? (
+          <DebtsPage
+            debts={debts}
+            wallets={wallets}
+            currency={currency}
+            onSaveDebt={(item) => upsertScopedItem(debtsRef, setDebts, 'debts', 'debts', item, 'تم حفظ القسط / الالتزام بنجاح')}
+            onDeleteDebt={(id) => deleteScopedItem(debtsRef, setDebts, 'debts', 'debts', id, 'تم حذف الالتزام')}
+            onRecordDebtPayment={handleRecordDebtPayment}
+            openConfirm={openConfirm}
+            showToast={showToast}
+          />
+        ) : (
+          <AnalyticsPage
+            incomes={incomes}
+            withdrawals={withdrawals}
+            wallets={wallets}
+            selectedMonth={selectedMonth}
+            currency={currency}
+            userName={currentUser?.name || cloudUser?.email || 'المستخدم'}
           />
         )}
 
@@ -1643,6 +2075,8 @@ export default function App() {
         currency={currency}
         jobs={jobs}
         students={students}
+        wallets={wallets}
+        profileConfig={profileConfig}
         initialJobId={initialJobIdForModal}
         onOpenAddStudent={() => {
           setEditingStudent(null);
@@ -1656,6 +2090,7 @@ export default function App() {
         onSaveWithdrawal={handleSaveWithdrawal}
         editingWithdrawal={editingWithdrawal}
         defaultDate={`${selectedMonth}-01`}
+        wallets={wallets}
         currency={currency}
         showToast={showToast}
       />
@@ -1666,6 +2101,7 @@ export default function App() {
         students={students}
         currentMonthIncomes={currentMonthIncomes}
         selectedMonth={selectedMonth}
+        profileConfig={profileConfig}
         currency={currency}
         onOpenAddStudent={() => {
           setEditingStudent(null);
@@ -1686,6 +2122,7 @@ export default function App() {
         onClose={() => setIsStudentModalOpen(false)}
         onSaveStudent={handleSaveStudent}
         editingStudent={editingStudent}
+        profileConfig={profileConfig}
         currency={currency}
         showToast={showToast}
       />
@@ -1714,6 +2151,10 @@ export default function App() {
         incomesCount={incomes.length}
         studentsCount={students.length}
         withdrawalsCount={withdrawals.length}
+        workProfile={workProfile}
+        onChangeWorkProfile={handleChangeWorkProfile}
+        currency={currency}
+        onChangeCurrency={handleChangeCurrency}
         onSaveUser={setCurrentUser}
         onLogout={handleLogout}
       />
@@ -1750,6 +2191,12 @@ export default function App() {
         students={students}
         withdrawals={withdrawals}
         jobs={jobs}
+        wallets={wallets}
+        transfers={transfers}
+        budgets={budgets}
+        savingsGoals={savingsGoals}
+        debts={debts}
+        workProfile={workProfile}
         monthlyGoal={monthlyGoal}
         onImportData={(data) => {
           const userId = activeUserIdRef.current;
@@ -1779,6 +2226,31 @@ export default function App() {
               setJobs(data.jobs);
               saveScopedKey(userId, 'jobs', data.jobs);
             }
+            if (Array.isArray(data.wallets) && data.wallets.length > 0) {
+              walletsRef.current = data.wallets;
+              setWallets(data.wallets);
+              saveScopedKey(userId, 'wallets', data.wallets);
+            }
+            if (Array.isArray(data.transfers)) {
+              transfersRef.current = data.transfers;
+              setTransfers(data.transfers);
+              saveScopedKey(userId, 'transfers', data.transfers);
+            }
+            if (Array.isArray(data.budgets)) {
+              budgetsRef.current = data.budgets;
+              setBudgets(data.budgets);
+              saveScopedKey(userId, 'budgets', data.budgets);
+            }
+            if (Array.isArray(data.savingsGoals)) {
+              savingsGoalsRef.current = data.savingsGoals;
+              setSavingsGoals(data.savingsGoals);
+              saveScopedKey(userId, 'savingsGoals', data.savingsGoals);
+            }
+            if (Array.isArray(data.debts)) {
+              debtsRef.current = data.debts;
+              setDebts(data.debts);
+              saveScopedKey(userId, 'debts', data.debts);
+            }
             if (data.monthlyGoal) {
               monthlyGoalRef.current = data.monthlyGoal;
               setMonthlyGoal(data.monthlyGoal);
@@ -1789,6 +2261,11 @@ export default function App() {
               students: data.students || studentsRef.current,
               withdrawals: data.withdrawals || withdrawalsRef.current,
               jobs: data.jobs || jobsRef.current,
+              wallets: data.wallets || walletsRef.current,
+              transfers: data.transfers || transfersRef.current,
+              budgets: data.budgets || budgetsRef.current,
+              savingsGoals: data.savingsGoals || savingsGoalsRef.current,
+              debts: data.debts || debtsRef.current,
               monthlyGoal: data.monthlyGoal || monthlyGoalRef.current
             });
           }
@@ -1798,13 +2275,25 @@ export default function App() {
           incomesRef.current = [];
           studentsRef.current = [];
           withdrawalsRef.current = [];
+          transfersRef.current = [];
+          budgetsRef.current = [];
+          savingsGoalsRef.current = [];
+          debtsRef.current = [];
           setIncomes([]);
           setStudents([]);
           setWithdrawals([]);
+          setTransfers([]);
+          setBudgets([]);
+          setSavingsGoals([]);
+          setDebts([]);
           saveScopedKey(userId, 'incomes', []);
           saveScopedKey(userId, 'students', []);
           saveScopedKey(userId, 'withdrawals', []);
-          syncToAllBackends({ incomes: [], students: [], withdrawals: [] });
+          saveScopedKey(userId, 'transfers', []);
+          saveScopedKey(userId, 'budgets', []);
+          saveScopedKey(userId, 'savingsGoals', []);
+          saveScopedKey(userId, 'debts', []);
+          syncToAllBackends({ incomes: [], students: [], withdrawals: [], transfers: [], budgets: [], savingsGoals: [], debts: [] });
           showToast('تم مسح وتصفير كافة البيانات بنجاح', 'info');
         }}
         currency={currency}
@@ -1822,7 +2311,7 @@ export default function App() {
 
       {/* Footer */}
       <footer className="border-t border-slate-200 dark:border-slate-800/80 bg-white dark:bg-slate-900/50 py-6 px-4 text-center text-xs text-slate-500 space-y-1.5">
-        <p>تطبيق رصيدي لإدارة وتتبع الدخل ومصادر العمل والطلاب</p>
+        <p>تطبيق رصيدي للإدارة المالية الشاملة — الدخل، المحافظ، الميزانيات، الأهداف، والعملاء</p>
         <p className="text-[11px] text-slate-400 dark:text-slate-500">
           تم التطوير بواسطة{' '}
           <span className="font-bold text-emerald-600 dark:text-emerald-400" dir="ltr">

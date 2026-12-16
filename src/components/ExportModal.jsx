@@ -10,6 +10,12 @@ export default function ExportModal({
   students = [],
   withdrawals = [],
   jobs = [],
+  wallets = [],
+  transfers = [],
+  budgets = [],
+  savingsGoals = [],
+  debts = [],
+  workProfile = 'personal',
   monthlyGoal = 35000,
   onImportData,
   onResetToSample,
@@ -54,24 +60,60 @@ export default function ExportModal({
     }
   };
 
-  // Export Complete Backup to JSON
+  // Export Withdrawals to CSV
+  const handleExportWithdrawalsCSV = () => {
+    try {
+      const headers = ['المبلغ', 'العملة', 'السبب / الفئة', 'التاريخ', 'المحفظة', 'الملاحظات'];
+      const rows = withdrawals.map((w) => {
+        const walletName = wallets.find((wl) => wl.id === w.walletId)?.name || 'غير محددة';
+        return [
+          w.amount,
+          currency.code,
+          `"${(w.reason || '').replace(/"/g, '""')}"`,
+          w.date,
+          `"${walletName.replace(/"/g, '""')}"`,
+          `"${(w.notes || '').replace(/"/g, '""')}"`
+        ].join(',');
+      });
+      const csvContent = '\uFEFF' + [headers.join(','), ...rows].join('\r\n');
+      const blob = new Blob([csvContent], { type: 'text/csv;charset=utf-8;' });
+      const url = URL.createObjectURL(blob);
+      const link = document.createElement('a');
+      link.href = url;
+      link.download = `raseedi-withdrawals-${new Date().toISOString().split('T')[0]}.csv`;
+      link.click();
+      URL.revokeObjectURL(url);
+      showToast('تم تصدير سجل المصروفات والمسحوبات بنجاح!', 'success');
+    } catch {
+      showToast('تعذر تصدير سجل المصروفات', 'error');
+    }
+  };
+
+  // Export Complete Backup to JSON (v3 with wallets, budgets, savings, debts, profile)
   const handleExportJSON = () => {
     try {
       const backupData = {
-        version: 2,
+        version: 3,
         exportedAt: new Date().toISOString(),
+        workProfile,
+        currency,
         incomes,
         students,
         withdrawals,
         jobs,
+        wallets,
+        transfers,
+        budgets,
+        savingsGoals,
+        debts,
         monthlyGoal
       };
       const dataStr = 'data:text/json;charset=utf-8,' + encodeURIComponent(JSON.stringify(backupData, null, 2));
       const link = document.createElement('a');
       link.href = dataStr;
-      link.download = `monthly-income-full-backup-${new Date().toISOString().split('T')[0]}.json`;
+      link.download = `raseedi-full-backup-${new Date().toISOString().split('T')[0]}.json`;
       link.click();
-      showToast('تم تصدير النسخة الاحتياطية الكاملة (السجلات، الطلاب، المسحوبات) بنجاح!', 'success');
+      showToast('تم تصدير النسخة الاحتياطية الكاملة بنجاح!', 'success');
     } catch {
       showToast('تعذر تصدير النسخة الاحتياطية', 'error');
     }
@@ -152,7 +194,7 @@ export default function ExportModal({
               </div>
               <div>
                 <p className="text-xs font-bold text-slate-900 dark:text-white">
-                  تصدير إلى ملف Excel / CSV
+                  تصدير الإيرادات إلى Excel / CSV
                 </p>
                 <p className="text-[11px] text-slate-500 dark:text-slate-400">
                   مناسب للفتح عبر برنامج الإكسيل وجداول البيانات
@@ -160,6 +202,27 @@ export default function ExportModal({
               </div>
             </div>
             <Download className="w-4 h-4 text-slate-400 group-hover:text-emerald-600 transition" />
+          </button>
+
+          {/* Withdrawals CSV Export */}
+          <button
+            onClick={handleExportWithdrawalsCSV}
+            className="w-full flex items-center justify-between p-3.5 rounded-2xl border border-slate-200 dark:border-slate-700 hover:bg-slate-50 dark:hover:bg-slate-800/80 transition text-right group"
+          >
+            <div className="flex items-center gap-3">
+              <div className="p-2 rounded-xl bg-rose-100 dark:bg-rose-900/40 text-rose-600 dark:text-rose-400">
+                <FileSpreadsheet className="w-5 h-5" />
+              </div>
+              <div>
+                <p className="text-xs font-bold text-slate-900 dark:text-white">
+                  تصدير المصروفات والمسحوبات إلى CSV
+                </p>
+                <p className="text-[11px] text-slate-500 dark:text-slate-400">
+                  جدول كامل بجميع عمليات السحب والمحافظ المرتبطة
+                </p>
+              </div>
+            </div>
+            <Download className="w-4 h-4 text-slate-400 group-hover:text-rose-600 transition" />
           </button>
 
           {/* JSON Export */}

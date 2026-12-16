@@ -17,8 +17,13 @@ import {
   Receipt
 } from 'lucide-react';
 
+import BudgetsSection from './BudgetsSection';
+
 export default function WithdrawalsPage({
   withdrawals = [],
+  budgets = [],
+  onSaveBudget,
+  onDeleteBudget,
   receivedTotal = 0,
   netRemaining = 0,
   currentMonthName = '',
@@ -276,6 +281,19 @@ export default function WithdrawalsPage({
             <span>صافي الرصيد المتبقي: {netRemaining.toLocaleString('ar-EG')} {currency.symbol}</span>
           </div>
         </div>
+      )}
+
+      {/* Monthly Budgets & Spending Limits */}
+      {onSaveBudget && (
+        <BudgetsSection
+          budgets={budgets}
+          withdrawals={withdrawals}
+          currentMonthName={currentMonthName}
+          currency={currency}
+          onSaveBudget={onSaveBudget}
+          onDeleteBudget={onDeleteBudget}
+          showToast={showToast}
+        />
       )}
 
       {/* Withdrawals List / Table Section */}

@@ -17,7 +17,10 @@ import {
   RefreshCw,
   ArrowDownRight,
   Smartphone,
-  Coins
+  Coins,
+  PiggyBank,
+  Scale,
+  BarChart3
 } from 'lucide-react';
 import { ARABIC_MONTHS } from '../constants';
 
@@ -391,14 +394,14 @@ export default function Navbar({
                   className="absolute left-0 mt-2 w-72 sm:w-80 max-w-[calc(100vw-1.5rem)] bg-white dark:bg-slate-900 rounded-3xl border border-slate-200 dark:border-slate-800 shadow-2xl p-3 z-50 animate-in fade-in zoom-in-95 duration-200 space-y-1.5"
                 >
                   {/* Page Navigation Tabs in Mobile */}
-                  <div className="p-1 bg-slate-100 dark:bg-slate-800/80 rounded-2xl flex gap-1 mb-2">
+                  <div className="p-1.5 bg-slate-100 dark:bg-slate-800/80 rounded-2xl grid grid-cols-2 gap-1 mb-2">
                     <button
                       type="button"
                       onClick={() => {
                         setIsMobileMenuOpen(false);
                         if (onSwitchTab) onSwitchTab('incomes');
                       }}
-                      className={`flex-1 py-2 px-2.5 rounded-xl text-xs font-bold transition flex items-center justify-center gap-1.5 whitespace-nowrap ${
+                      className={`py-2 px-2 rounded-xl text-xs font-bold transition flex items-center justify-center gap-1.5 whitespace-nowrap ${
                         activeTab === 'incomes'
                           ? 'bg-white dark:bg-slate-700 text-emerald-600 dark:text-emerald-400 shadow-sm'
                           : 'text-slate-600 dark:text-slate-400'
@@ -414,7 +417,7 @@ export default function Navbar({
                         setIsMobileMenuOpen(false);
                         if (onSwitchTab) onSwitchTab('withdrawals');
                       }}
-                      className={`flex-1 py-2 px-2.5 rounded-xl text-xs font-bold transition flex items-center justify-center gap-1.5 whitespace-nowrap ${
+                      className={`py-2 px-2 rounded-xl text-xs font-bold transition flex items-center justify-center gap-1.5 whitespace-nowrap ${
                         activeTab === 'withdrawals'
                           ? 'bg-white dark:bg-slate-700 text-rose-600 dark:text-rose-400 shadow-sm'
                           : 'text-slate-600 dark:text-slate-400'
@@ -422,11 +425,54 @@ export default function Navbar({
                     >
                       <Coins className="w-3.5 h-3.5 text-rose-500 shrink-0" />
                       <span>المسحوبات</span>
-                      {withdrawalsCount > 0 && (
-                        <span className="text-[10px] px-1.5 py-0.2 rounded-full bg-rose-100 dark:bg-rose-950 text-rose-700 dark:text-rose-300 font-bold shrink-0">
-                          {withdrawalsCount}
-                        </span>
-                      )}
+                    </button>
+
+                    <button
+                      type="button"
+                      onClick={() => {
+                        setIsMobileMenuOpen(false);
+                        if (onSwitchTab) onSwitchTab('wallets');
+                      }}
+                      className={`py-2 px-2 rounded-xl text-xs font-bold transition flex items-center justify-center gap-1.5 whitespace-nowrap ${
+                        activeTab === 'wallets'
+                          ? 'bg-white dark:bg-slate-700 text-indigo-600 dark:text-indigo-400 shadow-sm'
+                          : 'text-slate-600 dark:text-slate-400'
+                      }`}
+                    >
+                      <PiggyBank className="w-3.5 h-3.5 text-indigo-500 shrink-0" />
+                      <span>المحافظ والأهداف</span>
+                    </button>
+
+                    <button
+                      type="button"
+                      onClick={() => {
+                        setIsMobileMenuOpen(false);
+                        if (onSwitchTab) onSwitchTab('debts');
+                      }}
+                      className={`py-2 px-2 rounded-xl text-xs font-bold transition flex items-center justify-center gap-1.5 whitespace-nowrap ${
+                        activeTab === 'debts'
+                          ? 'bg-white dark:bg-slate-700 text-amber-600 dark:text-amber-400 shadow-sm'
+                          : 'text-slate-600 dark:text-slate-400'
+                      }`}
+                    >
+                      <Scale className="w-3.5 h-3.5 text-amber-500 shrink-0" />
+                      <span>الديون والأقساط</span>
+                    </button>
+
+                    <button
+                      type="button"
+                      onClick={() => {
+                        setIsMobileMenuOpen(false);
+                        if (onSwitchTab) onSwitchTab('analytics');
+                      }}
+                      className={`col-span-2 py-2 px-2 rounded-xl text-xs font-bold transition flex items-center justify-center gap-1.5 whitespace-nowrap ${
+                        activeTab === 'analytics'
+                          ? 'bg-white dark:bg-slate-700 text-blue-600 dark:text-blue-400 shadow-sm'
+                          : 'text-slate-600 dark:text-slate-400'
+                      }`}
+                    >
+                      <BarChart3 className="w-3.5 h-3.5 text-blue-500 shrink-0" />
+                      <span>التقارير السنوية والتحليلات</span>
                     </button>
                   </div>
 

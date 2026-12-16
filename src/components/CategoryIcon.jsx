@@ -10,6 +10,12 @@ import {
   GraduationCap,
   Users,
   CircleDollarSign,
+  Wallet,
+  Landmark,
+  Smartphone,
+  CreditCard,
+  PiggyBank,
+  Scale,
   HelpCircle
 } from 'lucide-react';
 
@@ -24,6 +30,12 @@ const iconMap = {
   GraduationCap,
   Users,
   CircleDollarSign,
+  Wallet,
+  Landmark,
+  Smartphone,
+  CreditCard,
+  PiggyBank,
+  Scale,
 };
 
 export default function CategoryIcon({ name, className = 'w-4 h-4' }) {

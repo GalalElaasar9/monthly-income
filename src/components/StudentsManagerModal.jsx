@@ -25,6 +25,7 @@ export default function StudentsManagerModal({
   students,
   currentMonthIncomes,
   selectedMonth,
+  profileConfig,
   currency,
   onOpenAddStudent,
   onEditStudent,
@@ -33,9 +34,11 @@ export default function StudentsManagerModal({
   openConfirm,
   showToast
 }) {
+  const clientsLabel = profileConfig?.clientsLabel || 'العملاء والمشتركين';
+  const clientSingular = profileConfig?.clientSingular || 'عميل';
   const [search, setSearch] = useState('');
   const [filter, setFilter] = useState('all'); // all, paid, unpaid, overdue
-  const [gradeFilter, setGradeFilter] = useState('all'); // all, grade1, grade2, grade3, other
+  const [gradeFilter, setGradeFilter] = useState('all'); // exact group label or 'all'
 
   // Check if current date is within 5 days before the end of the selected month
   const isMonthEndingSoon = useMemo(() => {
@@ -63,16 +66,7 @@ export default function StudentsManagerModal({
     }
   }, [selectedMonth]);
 
-  // Helper to normalize student grade into key groups
-  const getGradeCategory = (gradeStr = '') => {
-    const g = gradeStr.toLowerCase();
-    if (g.includes('أولى') || g.includes('1 ثانوي')) return 'grade1';
-    if (g.includes('تانية') || g.includes('ثانية') || g.includes('2 ثانوي')) return 'grade2';
-    if (g.includes('ثانوية عامة') || g.includes('3 ثانوي') || g.includes('ثالثة')) return 'grade3';
-    return 'other';
-  };
-
-  // Calculate payment status & overdue alert for each student
+  // Calculate payment status & overdue alert for each item
   const studentsWithStatus = useMemo(() => {
     return students.map((std) => {
       const paymentRecord = currentMonthIncomes.find(
@@ -80,42 +74,47 @@ export default function StudentsManagerModal({
       );
       const isPaid = !!paymentRecord;
       const isOverdueWarning = !isPaid && isMonthEndingSoon;
-      const gradeCat = getGradeCategory(std.grade);
+      const groupName = (std.grade || 'عام').trim();
 
       return {
         ...std,
         isPaid,
         paymentRecord,
         isOverdueWarning,
-        gradeCat
+        groupName
       };
     });
   }, [students, currentMonthIncomes, isMonthEndingSoon]);
 
-  // Income & Statistics breakdown by Grade Group
-  const gradeBreakdown = useMemo(() => {
-    const groups = {
-      grade1: { label: 'أولى ثانوي', students: [], collected: 0, remaining: 0, paid: 0 },
-      grade2: { label: 'تانية ثانوي', students: [], collected: 0, remaining: 0, paid: 0 },
-      grade3: { label: 'ثانوية عامة', students: [], collected: 0, remaining: 0, paid: 0 },
-      other: { label: 'مراحل أخرى', students: [], collected: 0, remaining: 0, paid: 0 }
-    };
-
-    studentsWithStatus.forEach((s) => {
-      const cat = groups[s.gradeCat] ? s.gradeCat : 'other';
-      groups[cat].students.push(s);
-      if (s.isPaid) {
-        groups[cat].paid += 1;
-        groups[cat].collected += s.paymentRecord?.amount || s.monthlyFee;
-      } else {
-        groups[cat].remaining += s.monthlyFee;
+  // Dynamic group breakdown by std.grade (supports stages, plans, packages)
+  const groupBreakdownList = useMemo(() => {
+    const map = new Map();
+    const presets = profileConfig?.groupPresets || [];
+    presets.forEach((p) => {
+      if (!map.has(p.label)) {
+        map.set(p.label, { label: p.label, students: [], collected: 0, remaining: 0, paid: 0 });
       }
     });
 
-    return groups;
-  }, [studentsWithStatus]);
+    studentsWithStatus.forEach((s) => {
+      const key = s.groupName || 'عام';
+      if (!map.has(key)) {
+        map.set(key, { label: key, students: [], collected: 0, remaining: 0, paid: 0 });
+      }
+      const entry = map.get(key);
+      entry.students.push(s);
+      if (s.isPaid) {
+        entry.paid += 1;
+        entry.collected += s.paymentRecord?.amount || s.monthlyFee;
+      } else {
+        entry.remaining += s.monthlyFee;
+      }
+    });
 
-  // Filtered Students based on search, status, and grade
+    return Array.from(map.values()).filter((g) => g.students.length > 0 || presets.some((p) => p.label === g.label));
+  }, [studentsWithStatus, profileConfig]);
+
+  // Filtered list based on search, status, and group
   const filteredStudents = useMemo(() => {
     return studentsWithStatus.filter((std) => {
       const matchSearch =
@@ -124,11 +123,8 @@ export default function StudentsManagerModal({
         (std.grade && std.grade.toLowerCase().includes(search.toLowerCase()));
 
       if (!matchSearch) return false;
+      if (gradeFilter !== 'all' && std.groupName !== gradeFilter) return false;
 
-      // Grade filter
-      if (gradeFilter !== 'all' && std.gradeCat !== gradeFilter) return false;
-
-      // Status filter
       if (filter === 'paid') return std.isPaid;
       if (filter === 'unpaid') return !std.isPaid;
       if (filter === 'overdue') return std.isOverdueWarning;
@@ -151,13 +147,13 @@ export default function StudentsManagerModal({
 
   const handleDeleteClick = (student) => {
     openConfirm({
-      title: 'حذف الطالب',
-      message: `هل أنت متأكد من حذف الطالب "${student.name}"؟`,
+      title: `حذف ${clientSingular}`,
+      message: `هل أنت متأكد من حذف "${student.name}"؟`,
       confirmText: 'نعم، حذف',
       isDanger: true,
       onConfirm: () => {
         onDeleteStudent(student.id);
-        showToast(`تم حذف الطالب ${student.name} بنجاح`, 'info');
+        showToast(`تم حذف ${student.name} بنجاح`, 'info');
       }
     });
   };
@@ -165,7 +161,7 @@ export default function StudentsManagerModal({
   const handleRecordPaymentClick = (student) => {
     const didRecord = onRecordStudentPayment(student);
     if (didRecord !== false) {
-      showToast(`تم تسجيل سداد اشتراك الطالب "${student.name}" بمبلغ ${student.monthlyFee} ${currency.symbol}`, 'success');
+      showToast(`تم تسجيل سداد اشتراك "${student.name}" بمبلغ ${student.monthlyFee} ${currency.symbol}`, 'success');
     }
   };
 
@@ -180,14 +176,14 @@ export default function StudentsManagerModal({
           <div className="min-w-0">
             <div className="flex items-center gap-2">
               <h3 className="text-sm sm:text-base font-bold text-slate-900 dark:text-white truncate">
-                متابعة اشتراكات الطلاب
+                متابعة اشتراكات {clientsLabel}
               </h3>
               <span className="text-[10px] sm:text-xs px-2 py-0.5 rounded-full font-bold bg-purple-100 text-purple-800 dark:bg-purple-950/60 dark:text-purple-300 shrink-0">
-                {students.length} طالب
+                {students.length} {clientSingular}
               </span>
             </div>
             <p className="text-[11px] text-slate-400 hidden sm:block">
-              فصل ومتابعة دخل أولى وثانية ثانوي وإنذارات المتأخرين
+              متابعة الاشتراكات الشهرية، الفئات، وتنبيهات المتأخرين في السداد
             </p>
           </div>
         </div>
@@ -200,118 +196,63 @@ export default function StudentsManagerModal({
         </button>
       </div>
 
-      {/* Stage Group Income Cards (فصل دخل كل مجموعة جنباً إلى جنب في عمودين) */}
-      <div className="p-3 sm:p-4 bg-slate-50/80 dark:bg-slate-800/40 border-b border-slate-100 dark:border-slate-800">
-        <div className="flex items-center justify-between text-[11px] mb-2">
-          <span className="font-bold text-slate-700 dark:text-slate-300 flex items-center gap-1">
-            <Layers className="w-3.5 h-3.5 text-purple-600 dark:text-purple-400" />
-            <span>إحصائيات المراحل (اضغط للفلترة):</span>
-          </span>
-          <span className="text-slate-400 text-[10px] sm:text-[11px]">
-            الإجمالي: {(collectedTotal + remainingTotal).toLocaleString('ar-EG')} {currency.symbol}
-          </span>
+      {/* Dynamic Group Breakdown Cards */}
+      {groupBreakdownList.length > 0 && (
+        <div className="p-3 sm:p-4 bg-slate-50/80 dark:bg-slate-800/40 border-b border-slate-100 dark:border-slate-800">
+          <div className="flex items-center justify-between text-[11px] mb-2">
+            <span className="font-bold text-slate-700 dark:text-slate-300 flex items-center gap-1">
+              <Layers className="w-3.5 h-3.5 text-purple-600 dark:text-purple-400" />
+              <span>إحصائيات {profileConfig?.groupLabel || 'الفئات'} (اضغط للفلترة):</span>
+            </span>
+            <span className="text-slate-400 text-[10px] sm:text-[11px]">
+              الإجمالي: {(collectedTotal + remainingTotal).toLocaleString('ar-EG')} {currency.symbol}
+            </span>
+          </div>
+
+          <div className="grid grid-cols-2 sm:grid-cols-3 gap-2">
+            {groupBreakdownList.map((grp) => {
+              const isSelected = gradeFilter === grp.label;
+              const pct = grp.students.length > 0 ? Math.round((grp.paid / grp.students.length) * 100) : 0;
+              return (
+                <button
+                  key={grp.label}
+                  type="button"
+                  onClick={() => setGradeFilter(isSelected ? 'all' : grp.label)}
+                  className={`p-2 sm:p-2.5 rounded-2xl border text-right transition-all flex flex-col justify-between ${
+                    isSelected
+                      ? 'border-purple-500 bg-purple-50 dark:bg-purple-950/50 ring-2 ring-purple-500/20'
+                      : 'border-slate-200/80 dark:border-slate-700 bg-white dark:bg-slate-900 hover:border-purple-300'
+                  }`}
+                >
+                  <div className="flex items-center justify-between text-[11px] font-bold gap-1">
+                    <span className="text-purple-700 dark:text-purple-300 truncate">{grp.label}</span>
+                    <span className="text-[10px] text-slate-500 font-semibold shrink-0">
+                      {grp.paid}/{grp.students.length}
+                    </span>
+                  </div>
+                  <div className="mt-1.5 space-y-0.5 text-[10px]">
+                    <div className="flex items-center justify-between">
+                      <span className="text-slate-400">محصل:</span>
+                      <span className="font-bold text-emerald-600 dark:text-emerald-400">
+                        {grp.collected.toLocaleString('ar-EG')} {currency.symbol}
+                      </span>
+                    </div>
+                    <div className="flex items-center justify-between">
+                      <span className="text-slate-400">متبقي:</span>
+                      <span className="font-bold text-amber-600 dark:text-amber-400">
+                        {grp.remaining.toLocaleString('ar-EG')} {currency.symbol}
+                      </span>
+                    </div>
+                  </div>
+                  <div className="w-full bg-slate-100 dark:bg-slate-800 rounded-full h-1 mt-1.5 overflow-hidden">
+                    <div className="bg-purple-500 h-full rounded-full transition-all" style={{ width: `${pct}%` }} />
+                  </div>
+                </button>
+              );
+            })}
+          </div>
         </div>
-
-        <div className="grid grid-cols-2 gap-2">
-          {/* Card: أولى ثانوي */}
-          <button
-            type="button"
-            onClick={() => setGradeFilter(gradeFilter === 'grade1' ? 'all' : 'grade1')}
-            className={`p-2 sm:p-2.5 rounded-2xl border text-right transition-all flex flex-col justify-between ${
-              gradeFilter === 'grade1'
-                ? 'border-purple-500 bg-purple-50 dark:bg-purple-950/50 ring-2 ring-purple-500/20'
-                : 'border-slate-200/80 dark:border-slate-700 bg-white dark:bg-slate-900 hover:border-purple-300'
-            }`}
-          >
-            <div className="flex items-center justify-between text-[11px] font-bold">
-              <span className="text-purple-700 dark:text-purple-300 flex items-center gap-1">
-                <GraduationCap className="w-3.5 h-3.5 shrink-0" />
-                <span>أولى ثانوي</span>
-              </span>
-              <span className="text-[10px] text-slate-500 font-semibold">
-                {gradeBreakdown.grade1.paid}/{gradeBreakdown.grade1.students.length}
-              </span>
-            </div>
-
-            <div className="mt-1.5 space-y-0.5 text-[10px]">
-              <div className="flex items-center justify-between">
-                <span className="text-slate-400">محصل:</span>
-                <span className="font-bold text-emerald-600 dark:text-emerald-400">
-                  {gradeBreakdown.grade1.collected.toLocaleString('ar-EG')} {currency.symbol}
-                </span>
-              </div>
-              <div className="flex items-center justify-between">
-                <span className="text-slate-400">متبقي:</span>
-                <span className="font-bold text-amber-600 dark:text-amber-400">
-                  {gradeBreakdown.grade1.remaining.toLocaleString('ar-EG')} {currency.symbol}
-                </span>
-              </div>
-            </div>
-
-            <div className="w-full bg-slate-100 dark:bg-slate-800 rounded-full h-1 mt-1.5 overflow-hidden">
-              <div
-                className="bg-purple-500 h-full rounded-full transition-all"
-                style={{
-                  width: `${
-                    gradeBreakdown.grade1.students.length > 0
-                      ? Math.round((gradeBreakdown.grade1.paid / gradeBreakdown.grade1.students.length) * 100)
-                      : 0
-                  }%`
-                }}
-              />
-            </div>
-          </button>
-
-          {/* Card: تانية ثانوي */}
-          <button
-            type="button"
-            onClick={() => setGradeFilter(gradeFilter === 'grade2' ? 'all' : 'grade2')}
-            className={`p-2 sm:p-2.5 rounded-2xl border text-right transition-all flex flex-col justify-between ${
-              gradeFilter === 'grade2'
-                ? 'border-indigo-500 bg-indigo-50 dark:bg-indigo-950/50 ring-2 ring-indigo-500/20'
-                : 'border-slate-200/80 dark:border-slate-700 bg-white dark:bg-slate-900 hover:border-indigo-300'
-            }`}
-          >
-            <div className="flex items-center justify-between text-[11px] font-bold">
-              <span className="text-indigo-700 dark:text-indigo-300 flex items-center gap-1">
-                <GraduationCap className="w-3.5 h-3.5 shrink-0" />
-                <span>تانية ثانوي</span>
-              </span>
-              <span className="text-[10px] text-slate-500 font-semibold">
-                {gradeBreakdown.grade2.paid}/{gradeBreakdown.grade2.students.length}
-              </span>
-            </div>
-
-            <div className="mt-1.5 space-y-0.5 text-[10px]">
-              <div className="flex items-center justify-between">
-                <span className="text-slate-400">محصل:</span>
-                <span className="font-bold text-emerald-600 dark:text-emerald-400">
-                  {gradeBreakdown.grade2.collected.toLocaleString('ar-EG')} {currency.symbol}
-                </span>
-              </div>
-              <div className="flex items-center justify-between">
-                <span className="text-slate-400">متبقي:</span>
-                <span className="font-bold text-amber-600 dark:text-amber-400">
-                  {gradeBreakdown.grade2.remaining.toLocaleString('ar-EG')} {currency.symbol}
-                </span>
-              </div>
-            </div>
-
-            <div className="w-full bg-slate-100 dark:bg-slate-800 rounded-full h-1 mt-1.5 overflow-hidden">
-              <div
-                className="bg-indigo-500 h-full rounded-full transition-all"
-                style={{
-                  width: `${
-                    gradeBreakdown.grade2.students.length > 0
-                      ? Math.round((gradeBreakdown.grade2.paid / gradeBreakdown.grade2.students.length) * 100)
-                      : 0
-                  }%`
-                }}
-              />
-            </div>
-          </button>
-        </div>
-      </div>
+      )}
 
       {/* Controls: Search & Add button & Status Tabs */}
       <div className="p-3 sm:p-4 border-b border-slate-100 dark:border-slate-800 space-y-2">
@@ -333,7 +274,7 @@ export default function StudentsManagerModal({
             className="px-3 py-2 rounded-xl bg-purple-600 hover:bg-purple-500 text-white text-xs font-bold transition flex items-center gap-1 shadow-sm shrink-0 active:scale-95"
           >
             <Plus className="w-4 h-4" />
-            <span>طالب جديد</span>
+            <span>{clientSingular} جديد</span>
           </button>
         </div>
 
@@ -391,7 +332,7 @@ export default function StudentsManagerModal({
         {filteredStudents.length === 0 ? (
           <div className="py-12 text-center text-slate-400 text-xs">
             <Users className="w-8 h-8 mx-auto mb-2 opacity-40 text-purple-400" />
-            <p>لا يوجد طلاب مطابقين للبحث أو الفلتر المحدد.</p>
+            <p>لا يوجد سجلات مطابقة للبحث أو الفلتر المحدد.</p>
           </div>
         ) : (
           filteredStudents.map((std) => (

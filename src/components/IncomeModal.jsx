@@ -31,11 +31,14 @@ export default function IncomeModal({
   currency,
   jobs,
   students,
+  wallets = [],
+  profileConfig,
   onOpenAddStudent,
   initialJobId
 }) {
   const [selectedJobId, setSelectedJobId] = useState('job-company');
   const [selectedStudentId, setSelectedStudentId] = useState('');
+  const [walletId, setWalletId] = useState('');
   const [title, setTitle] = useState('');
   const [amount, setAmount] = useState('');
   const [category, setCategory] = useState('salary');
@@ -64,6 +67,7 @@ export default function IncomeModal({
     if (editingIncome) {
       setSelectedJobId(editingIncome.jobId || (jobs[0] ? jobs[0].id : ''));
       setSelectedStudentId(editingIncome.studentId || '');
+      setWalletId(editingIncome.walletId || '');
       setTitle(editingIncome.title || '');
       setAmount(editingIncome.amount ? String(editingIncome.amount) : '');
       setCategory(editingIncome.category || 'salary');
@@ -77,13 +81,14 @@ export default function IncomeModal({
       const activeJobId = initialJobId || (jobs[0] ? jobs[0].id : 'job-company');
       setSelectedJobId(activeJobId);
       setSelectedStudentId('');
+      setWalletId(wallets[0]?.id || '');
       
       const foundJob = jobs.find((j) => j.id === activeJobId);
       const cat = foundJob?.category || 'salary';
       setCategory(cat);
 
       if (foundJob && foundJob.type === 'students') {
-        setTitle('اشتراك طالب أونلاين');
+        setTitle(`اشتراك ${profileConfig?.clientSingular || 'عميل'}`);
         setAmount('');
         setClient('');
       } else if (foundJob && foundJob.id === 'job-center') {
@@ -154,10 +159,10 @@ export default function IncomeModal({
     setSelectedStudentId(studentId);
     const student = students.find((s) => s.id === studentId);
     if (student) {
-      setTitle(`اشتراك شهر ${currentMonthName} - الطالب ${student.name}`);
+      setTitle(`اشتراك شهر ${currentMonthName} - ${student.name}`);
       setAmount(String(student.monthlyFee));
       setClient(student.name);
-      setNotes(`اشتراك مرحلة: ${student.grade}`);
+      setNotes(`${profileConfig?.groupLabel || 'التصنيف'}: ${student.grade}`);
     }
   };
 
@@ -199,6 +204,7 @@ export default function IncomeModal({
       jobId: selectedJobId || 'job-company',
       studentId: isStudentJob && selectedStudentId ? selectedStudentId : null,
       studentName: isStudentJob && studentObj ? studentObj.name : null,
+      walletId: walletId || null,
       title: title.trim(),
       amount: parsedAmount,
       category: category || 'salary',
@@ -225,7 +231,7 @@ export default function IncomeModal({
                 {editingIncome ? 'تعديل بيانات الدخل' : 'تسجيل دخل جديد'}
               </h2>
               <p className="text-xs text-slate-500 dark:text-slate-400">
-                حدد جهة العمل (الشركة، السنتر، الطلبة أونلاين، أو شغل خاص)
+                حدد مصدر الدخل والمحفظة المستلمة وتفاصيل العملية
               </p>
             </div>
           </div>
@@ -264,7 +270,7 @@ export default function IncomeModal({
               >
                 {jobs.map((job) => (
                   <option key={job.id} value={job.id}>
-                    {job.title} {job.type === 'students' ? '(طلبة أونلاين)' : job.type === 'fixed' ? '(دخل ثابت)' : '(متغير)'}
+                    {job.title} {job.type === 'students' ? `(${profileConfig?.clientsLabel || 'اشتراكات'})` : job.type === 'fixed' ? '(دخل ثابت)' : '(متغير)'}
                   </option>
                 ))}
               </select>
@@ -279,7 +285,7 @@ export default function IncomeModal({
             <div className="p-3.5 rounded-2xl bg-purple-50/70 dark:bg-purple-950/30 border border-purple-200 dark:border-purple-800/60 animate-in fade-in duration-200">
               <div className="flex items-center justify-between mb-1.5">
                 <label className="block text-xs font-bold text-purple-900 dark:text-purple-300">
-                  اختر الطالب الذي دفع الاشتراك:
+                  اختر {profileConfig?.clientSingular || 'العميل'} الذي دفع الاشتراك:
                 </label>
                 <button
                   type="button"
@@ -287,7 +293,7 @@ export default function IncomeModal({
                   className="text-[11px] font-bold text-purple-700 dark:text-purple-400 hover:underline flex items-center gap-1"
                 >
                   <UserPlus className="w-3 h-3" />
-                  <span>+ إضافة طالب جديد</span>
+                  <span>+ إضافة {profileConfig?.clientSingular || 'عميل'} جديد</span>
                 </button>
               </div>
 
@@ -296,7 +302,7 @@ export default function IncomeModal({
                 onChange={(e) => handleStudentSelect(e.target.value)}
                 className="w-full px-3 py-2.5 rounded-xl bg-white dark:bg-slate-800 border border-purple-300 dark:border-purple-700 text-xs font-semibold text-slate-900 dark:text-white outline-none focus:ring-2 focus:ring-purple-500 cursor-pointer"
               >
-                <option value="">-- اضغط لاختيار الطالب من القائمة --</option>
+                <option value="">-- اضغط للاختيار من القائمة --</option>
                 {students.map((std) => (
                   <option key={std.id} value={std.id}>
                     {std.name} — {std.grade} ({std.monthlyFee} {currency.symbol})
@@ -304,7 +310,7 @@ export default function IncomeModal({
                 ))}
               </select>
               <p className="text-[11px] text-purple-700/80 dark:text-purple-300/80 mt-1.5">
-                💡 بمجرد اختيار الطالب سيتم تلقائياً ملء مبلغ الاشتراك واسم الطالب في العنوان.
+                💡 بمجرد الاختيار سيتم تلقائياً ملء المبلغ والاسم في العنوان.
               </p>
             </div>
           )}
@@ -509,6 +515,25 @@ export default function IncomeModal({
               </button>
             </div>
           </div>
+
+          {/* Wallet Selector */}
+          {wallets.length > 0 && (
+            <div>
+              <label className="block text-xs font-semibold text-slate-700 dark:text-slate-300 mb-1">
+                محفظة / حساب الاستلام
+              </label>
+              <select
+                value={walletId}
+                onChange={(e) => setWalletId(e.target.value)}
+                className="w-full px-3.5 py-2.5 rounded-xl bg-slate-50 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 text-xs font-bold text-slate-900 dark:text-white outline-none focus:ring-2 focus:ring-emerald-500"
+              >
+                <option value="">-- بدون تحديد محفظة --</option>
+                {wallets.map((w) => (
+                  <option key={w.id} value={w.id}>{w.name}</option>
+                ))}
+              </select>
+            </div>
+          )}
 
           {/* Notes */}
           <div>

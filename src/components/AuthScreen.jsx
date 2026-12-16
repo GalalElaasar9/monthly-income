@@ -26,6 +26,7 @@ import {
   updateProfile
 } from 'firebase/auth';
 import { auth, googleProvider } from '../firebase';
+import { USER_PROFILES, getProfileConfig } from '../constants';
 
 const mapFirebaseAuthError = (error, isRegister) => {
   const code = String(error?.code || '').toLowerCase();
@@ -99,8 +100,9 @@ export default function AuthScreen({
   showToast
 }) {
   const [isRegister, setIsRegister] = useState(false);
+  const [workProfile, setWorkProfile] = useState('personal');
   const [name, setName] = useState('');
-  const [role, setRole] = useState('معلم ومطور برمجيات');
+  const [role, setRole] = useState('إدارة مالية شخصية');
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
   const [showPassword, setShowPassword] = useState(false);
@@ -185,7 +187,8 @@ export default function AuthScreen({
         const userData = {
           name: cleanName || resolvedEmail.split('@')[0],
           email: resolvedEmail,
-          role: role.trim() || 'معلم ومطور برمجيات',
+          role: role.trim() || getProfileConfig(workProfile).defaultRole,
+          workProfile,
           avatar: (cleanName || resolvedEmail).charAt(0).toUpperCase(),
           uid: fbUser.uid,
           isCloud: true,
@@ -318,19 +321,19 @@ export default function AuthScreen({
             </span>
           </h1>
           <p className="text-xs text-slate-400 mt-1 max-w-xs mx-auto">
-            سجل دخولك الآن لإدارة وتتبع دخلك الشهري، والطلاب، وجهات عملك
+            نظام متكامل لإدارة دخلك، مصروفاتك، محافظك، ميزانيتك، وديونك لكل المجالات
           </p>
         </div>
 
         {/* Feature Pills */}
         <div className="grid grid-cols-3 gap-2 mb-6">
           <div className="p-2 rounded-xl bg-slate-800/60 border border-slate-700/60 text-center">
-            <GraduationCap className="w-4 h-4 text-purple-400 mx-auto mb-1" />
-            <span className="text-[10px] text-slate-300 block font-bold">متابعة الطلاب</span>
+            <Wallet className="w-4 h-4 text-purple-400 mx-auto mb-1" />
+            <span className="text-[10px] text-slate-300 block font-bold">محافظ وميزانية</span>
           </div>
           <div className="p-2 rounded-xl bg-slate-800/60 border border-slate-700/60 text-center">
             <Building2 className="w-4 h-4 text-emerald-400 mx-auto mb-1" />
-            <span className="text-[10px] text-slate-300 block font-bold">دخل متعدد</span>
+            <span className="text-[10px] text-slate-300 block font-bold">لكل المجالات</span>
           </div>
           <div className="p-2 rounded-xl bg-slate-800/60 border border-slate-700/60 text-center">
             <ShieldCheck className="w-4 h-4 text-teal-400 mx-auto mb-1" />
@@ -418,12 +421,37 @@ export default function AuthScreen({
               </div>
 
               <div>
+                <label className="block text-xs font-semibold text-slate-300 mb-1.5">
+                  مجال العمل / نوع الاستخدام
+                </label>
+                <div className="grid grid-cols-2 gap-1.5 mb-2">
+                  {Object.values(USER_PROFILES).map((prof) => (
+                    <button
+                      key={prof.id}
+                      type="button"
+                      onClick={() => {
+                        setWorkProfile(prof.id);
+                        setRole(prof.defaultRole);
+                      }}
+                      className={`p-2 rounded-xl border text-right text-[11px] font-bold transition ${
+                        workProfile === prof.id
+                          ? 'bg-emerald-500/20 border-emerald-500 text-emerald-300'
+                          : 'bg-slate-800/60 border-slate-700 text-slate-300 hover:bg-slate-800'
+                      }`}
+                    >
+                      {prof.label}
+                    </button>
+                  ))}
+                </div>
+              </div>
+
+              <div>
                 <label className="block text-xs font-semibold text-slate-300 mb-1">
-                  الوظيفة / التخصص
+                  المسمى الوظيفي / التخصص
                 </label>
                 <input
                   type="text"
-                  placeholder="مثال: معلم فيزياء ومطور برمجيات"
+                  placeholder="مثال: مهندس، فريلانسر، صاحب متجر، معلم..."
                   value={role}
                   onChange={(e) => setRole(e.target.value)}
                   className="w-full px-3 py-2.5 rounded-xl bg-slate-800/80 border border-slate-700 text-xs text-white placeholder-slate-500 outline-none focus:ring-2 focus:ring-emerald-500 transition"
@@ -555,7 +583,8 @@ export default function AuthScreen({
               onClick={() => {
                 const localUser = {
                   name: 'حساب محلي',
-                  role: 'معلم ومحاضر',
+                  role: 'إدارة مالية شاملة',
+                  workProfile: 'personal',
                   email: 'local@device.app',
                   avatar: 'م',
                   isCloud: false,
