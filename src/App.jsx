@@ -1,5 +1,4 @@
 import React, { useState, useEffect, useMemo, useRef } from 'react';
-import Navbar from './components/Navbar';
 import StatsCards from './components/StatsCards';
 import JobsSummaryCards from './components/JobsSummaryCards';
 import IncomeCharts from './components/IncomeCharts';
@@ -8,7 +7,8 @@ import IncomeModal from './components/IncomeModal';
 import WithdrawalModal from './components/WithdrawalModal';
 import WithdrawalsList from './components/WithdrawalsList';
 import WithdrawalsPage from './components/WithdrawalsPage';
-import { Wallet, Coins, Plus, Calendar, PiggyBank, Scale, BarChart3, Repeat, Calculator, Users } from 'lucide-react';
+import { Wallet, Coins, Plus, Calendar, PiggyBank, Scale, BarChart3, Repeat, Calculator, Users, Menu, PanelRightOpen } from 'lucide-react';
+import { computeAllWalletsTotal } from './utils/finance';
 import Sidebar from './components/Sidebar';
 import FinancialHealthHero from './components/FinancialHealthHero';
 import WalletsPage from './components/WalletsPage';
@@ -570,6 +570,24 @@ export default function App() {
   };
 
   const [isMobileSidebarOpen, setIsMobileSidebarOpen] = useState(false);
+  const [isMonthPickerOpen, setIsMonthPickerOpen] = useState(false);
+  const [isDesktopSidebarCollapsed, setIsDesktopSidebarCollapsed] = useState(() => {
+    try {
+      return localStorage.getItem('monthly_income_sidebar_collapsed') === 'true';
+    } catch {
+      return false;
+    }
+  });
+
+  const handleToggleDesktopSidebar = () => {
+    setIsDesktopSidebarCollapsed((prev) => {
+      const next = !prev;
+      try {
+        localStorage.setItem('monthly_income_sidebar_collapsed', String(next));
+      } catch {}
+      return next;
+    });
+  };
 
   // Lock background body scroll whenever any modal/popup or mobile sidebar is open
   const isAnyModalOpen =
@@ -583,7 +601,8 @@ export default function App() {
     isStudentModalOpen ||
     isJobModalOpen ||
     isInstallModalOpen ||
-    isMobileSidebarOpen;
+    isMobileSidebarOpen ||
+    isMonthPickerOpen;
 
   // Lock background scroll WITHOUT setting overflow:hidden on body (which breaks sticky Navbar & Sidebar!)
   useEffect(() => {
@@ -1277,13 +1296,13 @@ export default function App() {
   const receivedTotal = useMemo(() => {
     return currentMonthIncomes
       .filter((i) => i.status === 'received')
-      .reduce((acc, curr) => acc + curr.amount, 0);
+      .reduce((acc, curr) => acc + (parseFloat(curr.amount) || 0), 0);
   }, [currentMonthIncomes]);
 
   const pendingTotal = useMemo(() => {
     return currentMonthIncomes
       .filter((i) => i.status === 'pending')
-      .reduce((acc, curr) => acc + curr.amount, 0);
+      .reduce((acc, curr) => acc + (parseFloat(curr.amount) || 0), 0);
   }, [currentMonthIncomes]);
 
   const overallTotal = receivedTotal + pendingTotal;
@@ -1317,10 +1336,11 @@ export default function App() {
     });
 
     currentMonthIncomes.forEach((item) => {
+      const amt = parseFloat(item.amount) || 0;
       if (map[item.category] !== undefined) {
-        map[item.category] += item.amount;
+        map[item.category] += amt;
       } else {
-        map[item.category] = (map[item.category] || 0) + item.amount;
+        map[item.category] = (map[item.category] || 0) + amt;
       }
     });
 
@@ -1349,7 +1369,7 @@ export default function App() {
       
       const monthTotal = incomes
         .filter((item) => item.date && item.date.startsWith(key))
-        .reduce((acc, curr) => acc + curr.amount, 0);
+        .reduce((acc, curr) => acc + (parseFloat(curr.amount) || 0), 0);
 
       months.push({
         key,
@@ -1833,17 +1853,11 @@ export default function App() {
     showToast(debt.type === 'owed_by_me' ? 'تم تسجيل السداد وتحديث الالتزام' : 'تم تسجيل التحصيل بنجاح', 'success');
   };
 
-  // Total live balance across all wallets
-  const totalWalletsBalance = useMemo(() => {
-    const initTotal = wallets.reduce((s, w) => s + (parseFloat(w.initialBalance) || 0), 0);
-    const incTotal = incomes
-      .filter((i) => i.status === 'received' && i.walletId)
-      .reduce((s, i) => s + (parseFloat(i.amount) || 0), 0);
-    const wthTotal = withdrawals
-      .filter((w) => w.walletId)
-      .reduce((s, w) => s + (parseFloat(w.amount) || 0), 0);
-    return initTotal + incTotal - wthTotal;
-  }, [wallets, incomes, withdrawals]);
+  // Total live balance across all existing wallets (strictly matches WalletsPage calculation)
+  const totalWalletsBalance = useMemo(
+    () => computeAllWalletsTotal(wallets, incomes, withdrawals, transfers),
+    [wallets, incomes, withdrawals, transfers]
+  );
 
   const dueRecurringCount = useMemo(
     () => recurringBills.filter((r) => r.isActive !== false && r.lastPostedMonth !== selectedMonth).length,
@@ -2084,45 +2098,7 @@ export default function App() {
         onClose={() => setConfirmConfig((prev) => ({ ...prev, isOpen: false }))}
       />
 
-      {/* Navigation Header */}
-      <Navbar
-        selectedMonth={selectedMonth}
-        setSelectedMonth={setSelectedMonth}
-        darkMode={darkMode}
-        setDarkMode={setDarkMode}
-        isPrivacyMode={isPrivacyMode}
-        onTogglePrivacyMode={handleTogglePrivacyMode}
-        profileConfig={profileConfig}
-        currentUser={currentUser}
-        cloudUser={cloudUser}
-        isSyncing={isSyncing}
-        activeTab={activeTab}
-        isMobileSidebarOpen={isMobileSidebarOpen}
-        onToggleMobileSidebar={() => setIsMobileSidebarOpen((prev) => !prev)}
-        onOpenCloudSync={() => {
-          if (cloudUser) {
-            setIsAuthModalOpen(true);
-          } else {
-            setIsFirebaseModalOpen(true);
-          }
-        }}
-        onOpenAuthModal={() => setIsAuthModalOpen(true)}
-        onOpenAddModal={() => {
-          setEditingIncome(null);
-          setInitialJobIdForModal('');
-          setIsIncomeModalOpen(true);
-        }}
-        onOpenAddWithdrawal={() => {
-          setEditingWithdrawal(null);
-          setIsWithdrawalModalOpen(true);
-        }}
-        onOpenExportModal={() => setIsExportModalOpen(true)}
-        onOpenInstallModal={() => setIsInstallModalOpen(true)}
-        onTriggerInstall={handleTriggerInstall}
-        canInstallPrompt={!!deferredPrompt}
-      />
-
-      {/* Responsive App Shell (Fixed Left Sidebar + Independent Scrolling Main Content) */}
+      {/* Responsive Sidebar-Only App Shell (Fixed Right Collapsible Sidebar + Independent Scrollable Content) */}
       <div className="flex-1 flex max-w-[1680px] w-full mx-auto lg:min-h-0 lg:overflow-hidden">
         <Sidebar
           activeTab={activeTab}
@@ -2133,7 +2109,6 @@ export default function App() {
           clientsCount={students.length}
           dueRecurringCount={dueRecurringCount}
           activeDebtsCount={debts.filter((d) => (parseFloat(d.totalAmount) || 0) > (parseFloat(d.paidAmount) || 0)).length}
-          onOpenStudentsModal={() => handleSwitchTab('clients')}
           onOpenAuthModal={() => setIsAuthModalOpen(true)}
           onOpenAddModal={() => {
             setEditingIncome(null);
@@ -2144,6 +2119,12 @@ export default function App() {
             setEditingWithdrawal(null);
             setIsWithdrawalModalOpen(true);
           }}
+          selectedMonth={selectedMonth}
+          setSelectedMonth={setSelectedMonth}
+          isMonthPickerOpen={isMonthPickerOpen}
+          setIsMonthPickerOpen={setIsMonthPickerOpen}
+          isDesktopCollapsed={isDesktopSidebarCollapsed}
+          onToggleDesktopCollapse={handleToggleDesktopSidebar}
           isMobileOpen={isMobileSidebarOpen}
           onCloseMobile={() => setIsMobileSidebarOpen(false)}
           darkMode={darkMode}
@@ -2156,7 +2137,60 @@ export default function App() {
         />
 
       {/* Independent Scrollable Main Content */}
-      <main ref={mainScrollRef} className="flex-1 min-w-0 lg:order-1 lg:h-full lg:overflow-y-auto px-3 sm:px-6 lg:px-8 xl:px-10 py-5 sm:py-8 pb-24 lg:pb-10 animate-fade-in">
+      <main ref={mainScrollRef} className="flex-1 min-w-0 lg:h-full lg:overflow-y-auto px-3 sm:px-6 lg:px-8 xl:px-10 py-4 sm:py-7 pb-24 lg:pb-10 animate-fade-in">
+        {/* Compact Workspace Bar (Only shown on mobile/tablet OR when desktop right sidebar is closed) */}
+        <div className={`items-center justify-between gap-2 mb-5 pb-3 border-b border-slate-200/80 dark:border-slate-800/80 ${isDesktopSidebarCollapsed ? 'flex' : 'flex lg:hidden'}`}>
+          <div className="flex items-center gap-2 min-w-0">
+            <button
+              type="button"
+              onClick={() => {
+                if (typeof window !== 'undefined' && window.innerWidth >= 1024) {
+                  handleToggleDesktopSidebar();
+                } else {
+                  setIsMobileSidebarOpen(true);
+                }
+              }}
+              className="inline-flex items-center gap-2 px-3 py-2 rounded-xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 shadow-xs text-xs font-extrabold text-slate-800 dark:text-white hover:border-emerald-500/50 transition active:scale-95"
+              title="فتح القائمة الجانبية"
+            >
+              <PanelRightOpen className="w-4 h-4 text-emerald-600 dark:text-emerald-400 hidden lg:block" />
+              <Menu className="w-4 h-4 text-emerald-600 dark:text-emerald-400 lg:hidden" />
+              <span>رصيدي</span>
+            </button>
+          </div>
+
+          <div className="flex items-center gap-1.5 shrink-0">
+            <button
+              type="button"
+              onClick={() => setIsMonthPickerOpen(true)}
+              className="inline-flex items-center gap-1.5 px-2.5 py-2 rounded-xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 text-xs font-bold text-slate-700 dark:text-slate-200 hover:border-emerald-500/50 transition active:scale-95"
+            >
+              <Calendar className="w-3.5 h-3.5 text-emerald-500" />
+              <span>{currentMonthName}</span>
+            </button>
+            <button
+              type="button"
+              onClick={() => {
+                if (activeTab === 'withdrawals') {
+                  setEditingWithdrawal(null);
+                  setIsWithdrawalModalOpen(true);
+                } else {
+                  setEditingIncome(null);
+                  setInitialJobIdForModal('');
+                  setIsIncomeModalOpen(true);
+                }
+              }}
+              className={`inline-flex items-center gap-1 px-3 py-2 rounded-xl text-white text-xs font-bold shadow-sm transition active:scale-95 ${
+                activeTab === 'withdrawals'
+                  ? 'bg-gradient-to-r from-rose-600 to-rose-500'
+                  : 'bg-gradient-to-r from-emerald-600 to-teal-500'
+              }`}
+            >
+              <Plus className="w-3.5 h-3.5" />
+              <span>{activeTab === 'withdrawals' ? 'سحب' : 'دخل'}</span>
+            </button>
+          </div>
+        </div>
         
         {/* Mobile/Tablet Compact Navigation Strip (Desktop uses Sidebar) */}
         <div className="lg:hidden mb-6 overflow-x-auto pb-1">
@@ -2693,6 +2727,7 @@ export default function App() {
           studentsRef.current = [];
           clientGroupsRef.current = [];
           withdrawalsRef.current = [];
+          walletsRef.current = DEFAULT_WALLETS;
           transfersRef.current = [];
           budgetsRef.current = [];
           savingsGoalsRef.current = [];
@@ -2703,6 +2738,7 @@ export default function App() {
           setStudents([]);
           setClientGroups([]);
           setWithdrawals([]);
+          setWallets(DEFAULT_WALLETS);
           setTransfers([]);
           setBudgets([]);
           setSavingsGoals([]);
@@ -2713,13 +2749,14 @@ export default function App() {
           saveScopedKey(userId, 'students', []);
           saveScopedKey(userId, 'clientGroups', []);
           saveScopedKey(userId, 'withdrawals', []);
+          saveScopedKey(userId, 'wallets', DEFAULT_WALLETS);
           saveScopedKey(userId, 'transfers', []);
           saveScopedKey(userId, 'budgets', []);
           saveScopedKey(userId, 'savingsGoals', []);
           saveScopedKey(userId, 'debts', []);
           saveScopedKey(userId, 'recurringBills', []);
           saveScopedKey(userId, 'goal', '0');
-          syncToAllBackends({ incomes: [], students: [], clientGroups: [], withdrawals: [], transfers: [], budgets: [], savingsGoals: [], debts: [], recurringBills: [], monthlyGoal: 0 });
+          syncToAllBackends({ incomes: [], students: [], clientGroups: [], withdrawals: [], wallets: DEFAULT_WALLETS, transfers: [], budgets: [], savingsGoals: [], debts: [], recurringBills: [], monthlyGoal: 0 });
           showToast('تم مسح وتصفير كافة البيانات بنجاح', 'info');
         }}
         currency={currency}

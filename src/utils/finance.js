@@ -18,15 +18,11 @@ export const computeWalletBalance = (wallet, incomes = [], withdrawals = [], tra
   return initBal + incSum - wthSum + trIn - trOut;
 };
 
-export const computeAllWalletsTotal = (wallets = [], incomes = [], withdrawals = []) => {
-  const initTotal = wallets.reduce((s, w) => s + (parseFloat(w?.initialBalance) || 0), 0);
-  const incTotal = incomes
-    .filter((i) => i && i.status === 'received' && i.walletId)
-    .reduce((s, i) => s + (parseFloat(i.amount) || 0), 0);
-  const wthTotal = withdrawals
-    .filter((w) => w && w.walletId)
-    .reduce((s, w) => s + (parseFloat(w.amount) || 0), 0);
-  return initTotal + incTotal - wthTotal;
+export const computeAllWalletsTotal = (wallets = [], incomes = [], withdrawals = [], transfers = []) => {
+  return (wallets || []).reduce(
+    (sum, w) => sum + computeWalletBalance(w, incomes, withdrawals, transfers),
+    0
+  );
 };
 
 export const computeBudgetMetrics = (budgets = [], withdrawals = []) => {

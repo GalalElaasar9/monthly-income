@@ -32,7 +32,15 @@ test('computeWalletBalance calculates initial + received incomes - withdrawals +
     { id: 't2', fromWalletId: 'w-cash', toWalletId: 'w-bank', amount: 150 }
   ];
   assert.equal(computeWalletBalance(wallet, incomes, withdrawals, transfers), 3250);
-  assert.equal(computeAllWalletsTotal([{ id: 'w-cash', initialBalance: 1000 }, { id: 'w-bank', initialBalance: 0 }], incomes, withdrawals), 8100);
+  assert.equal(
+    computeAllWalletsTotal(
+      [{ id: 'w-cash', initialBalance: 1000 }, { id: 'w-bank', initialBalance: 0 }],
+      [...incomes, { id: 'orphan', walletId: 'deleted-wallet', status: 'received', amount: 400 }],
+      withdrawals,
+      transfers
+    ),
+    8100
+  );
 });
 
 test('computeBudgetMetrics detects safe, warning, and exceeded statuses', () => {
