@@ -1416,16 +1416,17 @@ export default function App() {
     });
   };
 
-  const handleToggleStatus = (id) => {
+  const handleToggleStatus = (id, explicitStatus, explicitWalletId) => {
     const userId = activeUserIdRef.current;
     let nextToastText = '';
     const updated = incomesRef.current.map((item) => {
       if (item.id === id) {
-        const nextStatus = item.status === 'received' ? 'pending' : 'received';
+        const nextStatus = explicitStatus || (item.status === 'received' ? 'pending' : 'received');
+        const nextWalletId = explicitWalletId !== undefined ? (explicitWalletId || null) : item.walletId;
         nextToastText = nextStatus === 'received'
-          ? `تم تحويل "${item.title}" إلى مُستلم ✅`
-          : `تم تحويل "${item.title}" إلى قيد الانتظار ⏳`;
-        return { ...item, status: nextStatus };
+          ? `تم تحديث حالة "${item.title}" إلى مُستلم ✅`
+          : `تم تحديث حالة "${item.title}" إلى معلق ⏳`;
+        return { ...item, status: nextStatus, ...(nextWalletId !== undefined ? { walletId: nextWalletId } : {}) };
       }
       return item;
     });
@@ -1717,14 +1718,18 @@ export default function App() {
 
   const handleChangeWorkProfile = (nextProfile) => {
     const userId = activeUserIdRef.current;
+    const nextConfig = getProfileConfig(nextProfile);
     workProfileRef.current = nextProfile;
     setWorkProfile(nextProfile);
     saveScopedKey(userId, 'workProfile', nextProfile);
 
+    if (!nextConfig.enableClients && activeTab === 'clients') {
+      handleSwitchTab('incomes');
+    }
+
     const patch = { workProfile: nextProfile };
-    // Apply profile's default income sources only if user has no recorded activity yet
     if (incomesRef.current.length === 0 && studentsRef.current.length === 0 && withdrawalsRef.current.length === 0) {
-      const nextJobs = getProfileConfig(nextProfile).defaultJobs;
+      const nextJobs = nextConfig.defaultJobs;
       jobsRef.current = nextJobs;
       setJobs(nextJobs);
       saveScopedKey(userId, 'jobs', nextJobs);
@@ -1732,8 +1737,25 @@ export default function App() {
     }
 
     syncToAllBackends(patch);
-    showToast(`تم تخصيص الواجهة لوضع: ${getProfileConfig(nextProfile).label}`, 'success');
+    showToast(`تم تخصيص الواجهة لوضع: ${nextConfig.label}`, 'success');
   };
+
+  const handleApplyProfileTemplates = (targetProfile) => {
+    const userId = activeUserIdRef.current;
+    const nextJobs = getProfileConfig(targetProfile).defaultJobs;
+    jobsRef.current = nextJobs;
+    setJobs(nextJobs);
+    saveScopedKey(userId, 'jobs', nextJobs);
+    syncToAllBackends({ jobs: nextJobs });
+    showToast(`تم تحديث مصادر الدخل لتناسب وضع "${getProfileConfig(targetProfile).label}"`, 'success');
+  };
+
+  // Ensure unavailable profile modules (like clients for employees) redirect cleanly
+  useEffect(() => {
+    if (!profileConfig.enableClients && activeTab === 'clients') {
+      handleSwitchTab('incomes');
+    }
+  }, [profileConfig.enableClients, activeTab]);
 
   const handleChangeCurrency = (curObj) => {
     const userId = activeUserIdRef.current;
@@ -2001,6 +2023,7 @@ export default function App() {
         setDarkMode={setDarkMode}
         isPrivacyMode={isPrivacyMode}
         onTogglePrivacyMode={handleTogglePrivacyMode}
+        profileConfig={profileConfig}
         currentUser={currentUser}
         cloudUser={cloudUser}
         isSyncing={isSyncing}
@@ -2065,7 +2088,9 @@ export default function App() {
               { id: 'incomes', label: 'الإيرادات والدخل', icon: Wallet, count: currentMonthIncomes.length, activeCls: 'text-emerald-600 dark:text-emerald-400', badgeCls: 'bg-emerald-100 text-emerald-700 dark:bg-emerald-950/80 dark:text-emerald-300' },
               { id: 'withdrawals', label: 'المسحوبات والميزانية', icon: Coins, count: currentMonthWithdrawals.length, activeCls: 'text-rose-600 dark:text-rose-400', badgeCls: 'bg-rose-100 text-rose-700 dark:bg-rose-950/80 dark:text-rose-300' },
               { id: 'wallets', label: 'المحافظ والأهداف', icon: PiggyBank, count: wallets.length, activeCls: 'text-indigo-600 dark:text-indigo-400', badgeCls: 'bg-indigo-100 text-indigo-700 dark:bg-indigo-950/80 dark:text-indigo-300' },
-              { id: 'clients', label: profileConfig?.clientsLabel || 'الاشتراكات', icon: Users, count: students.length, activeCls: 'text-purple-600 dark:text-purple-400', badgeCls: 'bg-purple-100 text-purple-700 dark:bg-purple-950/80 dark:text-purple-300' },
+              ...(profileConfig.enableClients
+                ? [{ id: 'clients', label: profileConfig.clientsLabel || 'الاشتراكات', icon: Users, count: students.length, activeCls: 'text-purple-600 dark:text-purple-400', badgeCls: 'bg-purple-100 text-purple-700 dark:bg-purple-950/80 dark:text-purple-300' }]
+                : []),
               { id: 'debts', label: 'الديون والأقساط', icon: Scale, count: debts.filter((d) => (parseFloat(d.totalAmount) || 0) > (parseFloat(d.paidAmount) || 0)).length, activeCls: 'text-amber-600 dark:text-amber-400', badgeCls: 'bg-amber-100 text-amber-700 dark:bg-amber-950/80 dark:text-amber-300' },
               { id: 'recurring', label: 'الفواتير الدورية', icon: Repeat, count: dueRecurringCount > 0 ? dueRecurringCount : null, activeCls: 'text-teal-600 dark:text-teal-400', badgeCls: 'bg-teal-100 text-teal-700 dark:bg-teal-950/80 dark:text-teal-300' },
               { id: 'tools', label: 'الحاسبات الذكية', icon: Calculator, count: null, activeCls: 'text-violet-600 dark:text-violet-400', badgeCls: '' },
@@ -2126,6 +2151,25 @@ export default function App() {
         <div key={activeTab} className="page-enter">
         {activeTab === 'incomes' ? (
           <>
+            {/* Customized Per-Profile Workspace Banner */}
+            <div className="mb-5 rounded-2xl bg-white/80 dark:bg-slate-900/80 backdrop-blur-md border border-slate-200/80 dark:border-slate-800 px-4 py-3 flex flex-wrap items-center justify-between gap-2.5 shadow-xs">
+              <div className="flex items-center gap-2.5 flex-wrap">
+                <span className="text-[11px] font-black px-2.5 py-1 rounded-full bg-emerald-50 dark:bg-emerald-950/60 text-emerald-700 dark:text-emerald-300 border border-emerald-200/80 dark:border-emerald-800/60">
+                  {profileConfig.dashboardBadge}
+                </span>
+                <span className="text-xs text-slate-600 dark:text-slate-300 font-medium">
+                  {profileConfig.heroSubtitle}
+                </span>
+              </div>
+              <button
+                type="button"
+                onClick={() => setIsAuthModalOpen(true)}
+                className="text-[11px] font-bold text-indigo-600 dark:text-indigo-400 hover:underline shrink-0"
+              >
+                تغيير المجال / العملة
+              </button>
+            </div>
+
             {/* Financial Health Score & Quick Services Bar */}
             <FinancialHealthHero
               receivedTotal={receivedTotal}
@@ -2205,17 +2249,19 @@ export default function App() {
                   سجل مدفوعات وإيرادات شهر {currentMonthName}
                 </h2>
                 <p className="text-xs text-slate-500 dark:text-slate-400">
-                  فلترة وتصفية حسب كل جهة عمل (شركة، سنتر، طلبة، شغل خاص)
+                  {profileConfig.sourcesSubtitle}
                 </p>
               </div>
               <span className="text-xs text-slate-500 dark:text-slate-400 hidden sm:block">
-                اضغط على علامة الحالة للتغيير الفوري بين (مستلم / معلق)
+                انقر على علامة الحالة لفتح نافذة التغيير بين (مستلم / معلق)
               </span>
             </div>
 
             <IncomeTable
               incomes={currentMonthIncomes}
               jobs={jobs}
+              wallets={wallets}
+              profileConfig={profileConfig}
               currency={currency}
               onEditIncome={(income) => {
                 setEditingIncome(income);
@@ -2438,9 +2484,11 @@ export default function App() {
         }}
         incomesCount={incomes.length}
         studentsCount={students.length}
+        walletsCount={wallets.length}
         withdrawalsCount={withdrawals.length}
         workProfile={workProfile}
         onChangeWorkProfile={handleChangeWorkProfile}
+        onApplyProfileTemplates={handleApplyProfileTemplates}
         currency={currency}
         onChangeCurrency={handleChangeCurrency}
         onSaveUser={setCurrentUser}

@@ -116,10 +116,17 @@ test('All USER_PROFILES, DEFAULT_WALLETS, CURRENCIES, and Design System tokens a
   for (const key of profileKeys) {
     const prof = USER_PROFILES[key];
     assert.ok(prof, `Missing profile: ${key}`);
-    assert.ok(prof.label && prof.clientsLabel && prof.clientSingular && prof.groupLabel);
+    assert.ok(prof.label && prof.dashboardBadge && prof.heroSubtitle && prof.sourcesTitle && prof.sourcesSubtitle);
+    assert.ok(prof.clientsLabel && prof.clientSingular && prof.groupLabel);
+    assert.equal(typeof prof.enableClients, 'boolean');
     assert.ok(Array.isArray(prof.defaultJobs) && prof.defaultJobs.length >= 3);
     assert.ok(Array.isArray(prof.groupPresets) && prof.groupPresets.length >= 2);
   }
+  assert.equal(USER_PROFILES.employee.enableClients, false);
+  assert.equal(USER_PROFILES.personal.enableClients, false);
+  assert.equal(USER_PROFILES.freelancer.enableClients, true);
+  assert.equal(USER_PROFILES.business.enableClients, true);
+  assert.equal(USER_PROFILES.teacher.enableClients, true);
   assert.ok(DEFAULT_WALLETS.length >= 3);
   assert.ok(CURRENCIES.some((c) => c.code === 'EGP'));
 

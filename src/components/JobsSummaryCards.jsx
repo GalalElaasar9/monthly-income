@@ -28,8 +28,18 @@ export default function JobsSummaryCards({
 }) {
   const clientsLabel = profileConfig?.clientsLabel || 'العملاء والمشتركين';
   const clientSingular = profileConfig?.clientSingular || 'عميل';
+  const enableClients = Boolean(profileConfig?.enableClients);
+
+  // Hide client/student-type job card when user profile doesn't use clients AND there are no client records
+  const relevantJobs = jobs.filter((job) => {
+    if (job.type !== 'students') return true;
+    if (enableClients) return true;
+    if (students.length > 0) return true;
+    return currentMonthIncomes.some((inc) => inc.jobId === job.id || inc.studentId);
+  });
+
   // Compute total for each job in the selected month
-  const jobStats = jobs.map((job) => {
+  const jobStats = relevantJobs.map((job) => {
     const jobIncomes = currentMonthIncomes.filter((inc) => {
       // 1. If income has an explicit jobId, strictly match it to job.id
       if (inc.jobId) {
@@ -111,9 +121,9 @@ export default function JobsSummaryCards({
       <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 mb-4">
         <div>
           <h2 className="text-base sm:text-lg font-bold text-slate-900 dark:text-white flex items-center gap-2 flex-wrap">
-            <span>توزيع الدخل حسب نوع الشغل والجهات</span>
+            <span>{profileConfig?.sourcesTitle || 'توزيع الدخل حسب المصدر'}</span>
             <span className="text-xs px-2 py-0.5 rounded-full font-medium bg-emerald-100 text-emerald-800 dark:bg-emerald-950/60 dark:text-emerald-300">
-              {jobs.length} جهات
+              {relevantJobs.length} مصادر
             </span>
             {totalPages > 1 && (
               <span className="text-xs px-2 py-0.5 rounded-full font-bold bg-slate-100 text-slate-600 dark:bg-slate-800 dark:text-slate-300">
@@ -122,7 +132,7 @@ export default function JobsSummaryCards({
             )}
           </h2>
           <p className="text-xs text-slate-500 dark:text-slate-400">
-            توزيع وإجمالي ما حققته من كل مصدر دخل مسجل لديك
+            {profileConfig?.sourcesSubtitle || 'توزيع وإجمالي ما حققته من كل مصدر دخل مسجل لديك'}
           </p>
         </div>
 
@@ -148,13 +158,15 @@ export default function JobsSummaryCards({
             </div>
           )}
 
-          <button
-            onClick={onOpenStudentsModal}
-            className="flex-1 sm:flex-initial flex items-center justify-center gap-1.5 px-3 py-2 sm:py-1.5 rounded-xl border border-purple-200 dark:border-purple-800/80 bg-purple-50 dark:bg-purple-950/40 text-purple-700 dark:text-purple-300 hover:bg-purple-100 text-xs font-bold transition active:scale-95"
-          >
-            <Users className="w-3.5 h-3.5 shrink-0" />
-            <span>{clientsLabel} ({students.length})</span>
-          </button>
+          {enableClients && (
+            <button
+              onClick={onOpenStudentsModal}
+              className="flex-1 sm:flex-initial flex items-center justify-center gap-1.5 px-3 py-2 sm:py-1.5 rounded-xl border border-purple-200 dark:border-purple-800/80 bg-purple-50 dark:bg-purple-950/40 text-purple-700 dark:text-purple-300 hover:bg-purple-100 text-xs font-bold transition active:scale-95"
+            >
+              <Users className="w-3.5 h-3.5 shrink-0" />
+              <span>{clientsLabel} ({students.length})</span>
+            </button>
+          )}
           
           <button
             onClick={onOpenAddJob}

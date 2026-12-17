@@ -16,7 +16,7 @@ import {
   ArrowUpRight
 } from 'lucide-react';
 import ModalWrapper from './ModalWrapper';
-import { USER_PROFILES, CURRENCIES } from '../constants';
+import { USER_PROFILES, CURRENCIES, getProfileConfig } from '../constants';
 
 export default function AuthModal({
   isOpen,
@@ -29,14 +29,17 @@ export default function AuthModal({
   onOpenCloudLogin,
   incomesCount = 0,
   studentsCount = 0,
+  walletsCount = 0,
   withdrawalsCount = 0,
   workProfile = 'personal',
   onChangeWorkProfile,
+  onApplyProfileTemplates,
   currency,
   onChangeCurrency,
   onSaveUser,
   onLogout
 }) {
+  const activeProfConfig = getProfileConfig(workProfile);
   const [name, setName] = useState(currentUser?.name || '');
   const [role, setRole] = useState(currentUser?.role || 'إدارة مالية شاملة');
 
@@ -153,10 +156,10 @@ export default function AuthModal({
 
             <div className="bg-white dark:bg-slate-900/80 p-2.5 rounded-xl border border-slate-200/60 dark:border-slate-700/60">
               <span className="block text-base font-black text-teal-600 dark:text-teal-400">
-                {studentsCount}
+                {activeProfConfig.enableClients ? studentsCount : walletsCount}
               </span>
               <span className="text-[10px] text-slate-500 dark:text-slate-400 font-medium">
-                طالب مسجل
+                {activeProfConfig.enableClients ? `${activeProfConfig.clientSingular} مسجل` : 'محفظة نشطة'}
               </span>
             </div>
 
@@ -261,6 +264,15 @@ export default function AuthModal({
                   </option>
                 ))}
               </select>
+              {onApplyProfileTemplates && (
+                <button
+                  type="button"
+                  onClick={() => onApplyProfileTemplates(workProfile)}
+                  className="mt-2 text-[11px] font-bold text-emerald-700 dark:text-emerald-400 hover:underline"
+                >
+                  تحديث مصادر الدخل الافتراضية لتناسب وضع "{activeProfConfig.label}"
+                </button>
+              )}
             </div>
 
             {onChangeCurrency && currency && (

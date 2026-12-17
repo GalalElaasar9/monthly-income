@@ -36,6 +36,7 @@ export default function Navbar({
   setDarkMode,
   isPrivacyMode = false,
   onTogglePrivacyMode,
+  profileConfig,
   currentUser,
   cloudUser,
   isSyncing = false,
@@ -517,21 +518,23 @@ export default function Navbar({
                       <span>الحاسبات</span>
                     </button>
 
-                    <button
-                      type="button"
-                      onClick={() => {
-                        setIsMobileMenuOpen(false);
-                        if (onSwitchTab) onSwitchTab('clients');
-                      }}
-                      className={`py-2 px-2 rounded-xl text-xs font-bold transition flex items-center justify-center gap-1.5 whitespace-nowrap ${
-                        activeTab === 'clients'
-                          ? 'bg-white dark:bg-slate-700 text-purple-600 dark:text-purple-400 shadow-sm'
-                          : 'text-slate-600 dark:text-slate-400'
-                      }`}
-                    >
-                      <Users className="w-3.5 h-3.5 text-purple-500 shrink-0" />
-                      <span>الاشتراكات</span>
-                    </button>
+                    {profileConfig?.enableClients && (
+                      <button
+                        type="button"
+                        onClick={() => {
+                          setIsMobileMenuOpen(false);
+                          if (onSwitchTab) onSwitchTab('clients');
+                        }}
+                        className={`py-2 px-2 rounded-xl text-xs font-bold transition flex items-center justify-center gap-1.5 whitespace-nowrap ${
+                          activeTab === 'clients'
+                            ? 'bg-white dark:bg-slate-700 text-purple-600 dark:text-purple-400 shadow-sm'
+                            : 'text-slate-600 dark:text-slate-400'
+                        }`}
+                      >
+                        <Users className="w-3.5 h-3.5 text-purple-500 shrink-0" />
+                        <span>{profileConfig?.clientsLabel || 'الاشتراكات'}</span>
+                      </button>
+                    )}
 
                     <button
                       type="button"
@@ -539,7 +542,7 @@ export default function Navbar({
                         setIsMobileMenuOpen(false);
                         if (onSwitchTab) onSwitchTab('analytics');
                       }}
-                      className={`py-2 px-2 rounded-xl text-xs font-bold transition flex items-center justify-center gap-1.5 whitespace-nowrap ${
+                      className={`${profileConfig?.enableClients ? '' : 'col-span-2'} py-2 px-2 rounded-xl text-xs font-bold transition flex items-center justify-center gap-1.5 whitespace-nowrap ${
                         activeTab === 'analytics'
                           ? 'bg-white dark:bg-slate-700 text-blue-600 dark:text-blue-400 shadow-sm'
                           : 'text-slate-600 dark:text-slate-400'

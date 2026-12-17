@@ -41,7 +41,9 @@ export default function Sidebar({
       items: [
         { id: 'wallets', title: 'المحافظ والأهداف', icon: PiggyBank },
         { id: 'debts', title: 'الديون والأقساط', icon: Scale, badge: activeDebtsCount > 0 ? activeDebtsCount : null },
-        { id: 'clients', title: profileConfig?.clientsLabel || 'العملاء والاشتراكات', icon: Users, badge: clientsCount > 0 ? clientsCount : null }
+        ...(profileConfig?.enableClients
+          ? [{ id: 'clients', title: profileConfig.clientsLabel || 'العملاء والاشتراكات', icon: Users, badge: clientsCount > 0 ? clientsCount : null }]
+          : [])
       ]
     },
     {

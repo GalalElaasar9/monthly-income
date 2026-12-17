@@ -1,4 +1,5 @@
 import React, { useState, useMemo, useEffect } from 'react';
+import { createPortal } from 'react-dom';
 import {
   Search,
   CheckCircle2,
@@ -13,7 +14,9 @@ import {
   Users,
   ChevronLeft,
   ChevronRight,
-  Printer
+  Printer,
+  ChevronDown,
+  X
 } from 'lucide-react';
 import { CATEGORIES } from '../constants';
 import CategoryIcon from './CategoryIcon';
@@ -21,6 +24,8 @@ import CategoryIcon from './CategoryIcon';
 export default function IncomeTable({
   incomes,
   jobs = [],
+  wallets = [],
+  profileConfig,
   currency,
   onEditIncome,
   onDeleteIncome,
@@ -31,6 +36,16 @@ export default function IncomeTable({
   const [selectedJobFilter, setSelectedJobFilter] = useState('all');
   const [statusFilter, setStatusFilter] = useState('all'); // all, received, pending
   const [sortBy, setSortBy] = useState('date-desc'); // date-desc, date-asc, amount-desc, amount-asc
+  const [statusPopover, setStatusPopover] = useState(null); // { item, statusDraft, walletIdDraft }
+
+  useEffect(() => {
+    if (!statusPopover) return;
+    const onKeyDown = (e) => {
+      if (e.key === 'Escape') setStatusPopover(null);
+    };
+    window.addEventListener('keydown', onKeyDown);
+    return () => window.removeEventListener('keydown', onKeyDown);
+  }, [statusPopover]);
 
   // Filter & Sort
   const filteredIncomes = useMemo(() => {
@@ -293,7 +308,7 @@ export default function IncomeTable({
                             <div className="flex items-center gap-2 mt-0.5 text-xs text-slate-500 dark:text-slate-400">
                               {item.studentName ? (
                                 <span className="font-semibold text-purple-600 dark:text-purple-400 flex items-center gap-1">
-                                  🎓 الطالب: {item.studentName}
+                                  {profileConfig?.id === 'teacher' ? '🎓 الطالب:' : `👤 ${profileConfig?.clientSingular || 'العميل'}:`} {item.studentName}
                                 </span>
                               ) : item.client ? (
                                 <span className="font-medium text-slate-600 dark:text-slate-300">
@@ -347,11 +362,18 @@ export default function IncomeTable({
                         </div>
                       </td>
 
-                      {/* Status Toggle Button */}
+                      {/* Status Popover Trigger */}
                       <td className="py-4 px-4 text-center whitespace-nowrap">
                         <button
-                          onClick={() => onToggleStatus(item.id)}
-                          title="انقر لتغيير حالة الاستلام"
+                          type="button"
+                          onClick={() =>
+                            setStatusPopover({
+                              item,
+                              statusDraft: item.status || 'received',
+                              walletIdDraft: item.walletId || wallets[0]?.id || ''
+                            })
+                          }
+                          title="انقر لفتح قائمة تغيير الحالة"
                           className={`inline-flex items-center gap-1.5 text-xs px-3 py-1.5 rounded-full font-semibold transition active:scale-95 border ${
                             isReceived
                               ? 'bg-emerald-50 text-emerald-700 border-emerald-200 hover:bg-emerald-100 dark:bg-emerald-950/60 dark:text-emerald-300 dark:border-emerald-800'
@@ -369,6 +391,7 @@ export default function IncomeTable({
                               <span>معلق</span>
                             </>
                           )}
+                          <ChevronDown className="w-3 h-3 opacity-70" />
                         </button>
                       </td>
 
@@ -465,6 +488,118 @@ export default function IncomeTable({
             </span>
           </div>
         </div>
+      )}
+
+      {/* Status Change Popover / Popup */}
+      {statusPopover && typeof document !== 'undefined' && createPortal(
+        <div
+          onClick={() => setStatusPopover(null)}
+          className="fixed inset-0 z-[110] bg-slate-950/50 backdrop-blur-xs flex items-center justify-center p-4 animate-fade-in"
+        >
+          <div
+            onClick={(e) => e.stopPropagation()}
+            className="w-full max-w-sm bg-white dark:bg-slate-900 rounded-3xl border border-slate-200 dark:border-slate-800 shadow-2xl p-5 space-y-4 animate-modal-in"
+          >
+            <div className="flex items-start justify-between gap-3">
+              <div className="min-w-0">
+                <h4 className="text-sm font-black text-slate-900 dark:text-white">
+                  تغيير حالة الاستلام
+                </h4>
+                <p className="text-xs text-slate-500 dark:text-slate-400 truncate mt-0.5">
+                  {statusPopover.item.title} • {Number(statusPopover.item.amount || 0).toLocaleString('ar-EG')} {currency.symbol}
+                </p>
+              </div>
+              <button
+                type="button"
+                onClick={() => setStatusPopover(null)}
+                className="p-1.5 rounded-xl text-slate-400 hover:bg-slate-100 dark:hover:bg-slate-800 transition shrink-0"
+              >
+                <X className="w-4 h-4" />
+              </button>
+            </div>
+
+            <div className="space-y-2">
+              <button
+                type="button"
+                onClick={() => setStatusPopover((prev) => ({ ...prev, statusDraft: 'received' }))}
+                className={`w-full p-3.5 rounded-2xl border text-right transition flex items-center gap-3 ${
+                  statusPopover.statusDraft === 'received'
+                    ? 'bg-emerald-50 dark:bg-emerald-950/40 border-emerald-500 ring-2 ring-emerald-500/20'
+                    : 'bg-slate-50 dark:bg-slate-800/60 border-slate-200 dark:border-slate-700 hover:border-emerald-300'
+                }`}
+              >
+                <div className="w-9 h-9 rounded-xl bg-emerald-100 dark:bg-emerald-900/60 text-emerald-600 dark:text-emerald-400 flex items-center justify-center shrink-0">
+                  <CheckCircle2 className="w-5 h-5" />
+                </div>
+                <div>
+                  <div className="text-xs font-black text-slate-900 dark:text-white">مُستلم (تم التحصيل)</div>
+                  <div className="text-[11px] text-slate-500 dark:text-slate-400">يُحسب ضمن الرصيد المحصل وأرصدة المحافظ</div>
+                </div>
+              </button>
+
+              <button
+                type="button"
+                onClick={() => setStatusPopover((prev) => ({ ...prev, statusDraft: 'pending' }))}
+                className={`w-full p-3.5 rounded-2xl border text-right transition flex items-center gap-3 ${
+                  statusPopover.statusDraft === 'pending'
+                    ? 'bg-amber-50 dark:bg-amber-950/40 border-amber-500 ring-2 ring-amber-500/20'
+                    : 'bg-slate-50 dark:bg-slate-800/60 border-slate-200 dark:border-slate-700 hover:border-amber-300'
+                }`}
+              >
+                <div className="w-9 h-9 rounded-xl bg-amber-100 dark:bg-amber-900/60 text-amber-600 dark:text-amber-400 flex items-center justify-center shrink-0">
+                  <Clock className="w-5 h-5" />
+                </div>
+                <div>
+                  <div className="text-xs font-black text-slate-900 dark:text-white">معلق (قيد الانتظار)</div>
+                  <div className="text-[11px] text-slate-500 dark:text-slate-400">يُعرض كمستحقات متوقعة لحين السداد</div>
+                </div>
+              </button>
+            </div>
+
+            {statusPopover.statusDraft === 'received' && wallets.length > 0 && (
+              <div>
+                <label className="block text-[11px] font-bold text-slate-600 dark:text-slate-300 mb-1">
+                  محفظة / حساب الاستلام:
+                </label>
+                <select
+                  value={statusPopover.walletIdDraft}
+                  onChange={(e) => setStatusPopover((prev) => ({ ...prev, walletIdDraft: e.target.value }))}
+                  className="w-full px-3 py-2 rounded-xl bg-slate-50 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 text-xs font-bold text-slate-900 dark:text-white"
+                >
+                  <option value="">-- بدون تحديد محفظة --</option>
+                  {wallets.map((w) => (
+                    <option key={w.id} value={w.id}>{w.name}</option>
+                  ))}
+                </select>
+              </div>
+            )}
+
+            <div className="flex items-center gap-2 pt-1">
+              <button
+                type="button"
+                onClick={() => setStatusPopover(null)}
+                className="flex-1 py-2.5 rounded-xl border border-slate-200 dark:border-slate-700 text-xs font-bold text-slate-600 dark:text-slate-300 hover:bg-slate-100 dark:hover:bg-slate-800 transition"
+              >
+                إلغاء
+              </button>
+              <button
+                type="button"
+                onClick={() => {
+                  onToggleStatus(
+                    statusPopover.item.id,
+                    statusPopover.statusDraft,
+                    statusPopover.statusDraft === 'received' ? statusPopover.walletIdDraft : statusPopover.item.walletId
+                  );
+                  setStatusPopover(null);
+                }}
+                className="flex-1 py-2.5 rounded-xl bg-gradient-to-r from-emerald-600 to-teal-500 text-white text-xs font-bold shadow-md shadow-emerald-500/20 hover:opacity-95 transition active:scale-95"
+              >
+                حفظ الحالة
+              </button>
+            </div>
+          </div>
+        </div>,
+        document.body
       )}
 
     </div>
