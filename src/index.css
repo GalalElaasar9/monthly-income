@@ -64,6 +64,28 @@
   }
 }
 
+@keyframes pageEnter {
+  from {
+    opacity: 0;
+    transform: translateY(12px) scale(0.992);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0) scale(1);
+  }
+}
+
+@keyframes staggerRise {
+  from {
+    opacity: 0;
+    transform: translateY(14px);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0);
+  }
+}
+
 .animate-toast-in {
   animation: slideDownFade 0.35s cubic-bezier(0.16, 1, 0.3, 1) forwards;
 }
@@ -77,8 +99,17 @@
 }
 
 .animate-fade-in {
-  animation: fadeIn 0.4s ease-out forwards;
+  animation: fadeIn 0.35s ease-out forwards;
 }
+
+.page-enter {
+  animation: pageEnter 0.36s cubic-bezier(0.16, 1, 0.3, 1) both;
+}
+
+.stagger-1 { animation: staggerRise 0.4s cubic-bezier(0.16, 1, 0.3, 1) 0.04s both; }
+.stagger-2 { animation: staggerRise 0.4s cubic-bezier(0.16, 1, 0.3, 1) 0.09s both; }
+.stagger-3 { animation: staggerRise 0.4s cubic-bezier(0.16, 1, 0.3, 1) 0.14s both; }
+.stagger-4 { animation: staggerRise 0.4s cubic-bezier(0.16, 1, 0.3, 1) 0.19s both; }
 
 .progress-bar-countdown {
   animation: progressShrink 3.2s linear forwards;
@@ -86,14 +117,57 @@
 
 /* Interactive elements default transition */
 button, a, input, select, textarea {
-  transition: all 0.2s cubic-bezier(0.4, 0, 0.2, 1);
+  transition: all 0.22s cubic-bezier(0.16, 1, 0.3, 1);
 }
 
-.card-hover {
-  transition: transform 0.25s cubic-bezier(0.16, 1, 0.3, 1), box-shadow 0.25s cubic-bezier(0.16, 1, 0.3, 1), border-color 0.25s ease;
+.card-hover,
+.ds-card-interactive {
+  transition: transform 0.28s cubic-bezier(0.16, 1, 0.3, 1), box-shadow 0.28s cubic-bezier(0.16, 1, 0.3, 1), border-color 0.25s ease;
 }
-.card-hover:hover {
+.card-hover:hover,
+.ds-card-interactive:hover {
   transform: translateY(-3px);
+}
+
+/* Fintech button light-sweep micro-interaction */
+.btn-shine {
+  position: relative;
+  overflow: hidden;
+}
+.btn-shine::after {
+  content: '';
+  position: absolute;
+  inset: 0;
+  width: 45%;
+  background: linear-gradient(120deg, transparent, rgba(255, 255, 255, 0.24), transparent);
+  transform: translateX(180%) skewX(-20deg);
+  transition: transform 0.55s cubic-bezier(0.16, 1, 0.3, 1);
+  pointer-events: none;
+}
+.btn-shine:hover::after {
+  transform: translateX(-220%) skewX(-20deg);
+}
+
+/* Subtle executive ambient radial backdrop */
+.fintech-ambient {
+  background-image:
+    radial-gradient(circle at 12% 8%, rgba(16, 185, 129, 0.06), transparent 36%),
+    radial-gradient(circle at 88% 18%, rgba(99, 102, 241, 0.05), transparent 38%);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .page-enter,
+  .stagger-1,
+  .stagger-2,
+  .stagger-3,
+  .stagger-4,
+  .animate-fade-in,
+  .animate-modal-in {
+    animation: none !important;
+  }
+  .btn-shine::after {
+    display: none;
+  }
 }
 
 /* Privacy mode blurring for sensitive financial amounts */

@@ -2,6 +2,7 @@ import React, { useState, useMemo } from 'react';
 import { ShieldAlert, Plus, Edit2, Trash2, CheckCircle2, AlertTriangle, X, Gauge } from 'lucide-react';
 import ModalWrapper from './ModalWrapper';
 import { WITHDRAWAL_REASONS, parseNumberInput } from '../constants';
+import { computeBudgetMetrics } from '../utils/finance';
 
 const OVERALL_BUDGET_KEY = '__overall__';
 
@@ -19,26 +20,10 @@ export default function BudgetsSection({
   const [category, setCategory] = useState(OVERALL_BUDGET_KEY);
   const [limit, setLimit] = useState('');
 
-  const totalSpent = useMemo(
-    () => withdrawals.reduce((s, w) => s + (parseFloat(w.amount) || 0), 0),
-    [withdrawals]
+  const budgetRows = useMemo(
+    () => computeBudgetMetrics(budgets, withdrawals),
+    [budgets, withdrawals]
   );
-
-  const budgetRows = useMemo(() => {
-    return budgets.map((b) => {
-      const spent =
-        b.category === OVERALL_BUDGET_KEY
-          ? totalSpent
-          : withdrawals
-              .filter((w) => (w.reason || '').trim() === b.category)
-              .reduce((s, w) => s + (parseFloat(w.amount) || 0), 0);
-      const lim = parseFloat(b.limit) || 0;
-      const pct = lim > 0 ? Math.round((spent / lim) * 100) : 0;
-      const remaining = lim - spent;
-      const status = pct >= 100 ? 'exceeded' : pct >= 75 ? 'warning' : 'safe';
-      return { ...b, spent, pct, remaining, status };
-    });
-  }, [budgets, withdrawals, totalSpent]);
 
   const openAdd = () => {
     setEditingBudget(null);

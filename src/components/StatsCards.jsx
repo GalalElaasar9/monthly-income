@@ -13,6 +13,7 @@ import {
   Receipt
 } from 'lucide-react';
 import { CATEGORIES } from '../constants';
+import { DS } from '../designSystem';
 
 export default function StatsCards({
   receivedTotal,
@@ -51,47 +52,48 @@ export default function StatsCards({
       {/* Primary Cashflow & Net Balance Banner */}
       <div className="grid grid-cols-1 md:grid-cols-2 gap-3.5 sm:gap-5">
         
-        {/* 1. Net Remaining Balance (صافي الدخل المتبقي) */}
-        <div className="relative overflow-hidden rounded-3xl bg-gradient-to-br from-white via-emerald-50/20 to-teal-50/30 dark:from-slate-900 dark:via-emerald-950/20 dark:to-teal-950/30 p-4 sm:p-6 border border-emerald-500/30 dark:border-emerald-500/30 shadow-md shadow-emerald-500/5 card-hover transition-all">
-          <div className="flex items-center justify-between gap-2 mb-3">
-            <div className="flex items-center gap-2 min-w-0">
-              <div className="w-8 h-8 rounded-xl bg-emerald-100 dark:bg-emerald-900/50 text-emerald-600 dark:text-emerald-400 flex items-center justify-center shrink-0 shadow-sm">
+        {/* 1. Executive Net Balance Vault Card (صافي الدخل المتبقي) */}
+        <div className={`relative overflow-hidden ${DS.surfaces.heroVault} p-5 sm:p-6 card-hover stagger-1`}>
+          <div className="absolute -left-10 -top-10 w-36 h-36 rounded-full bg-emerald-500/15 blur-2xl pointer-events-none" />
+          <div className="flex items-center justify-between gap-2 mb-3 relative">
+            <div className="flex items-center gap-2.5 min-w-0">
+              <div className="w-9 h-9 rounded-xl bg-emerald-500/20 border border-emerald-400/30 text-emerald-300 flex items-center justify-center shrink-0">
                 <Coins className="w-4 h-4" />
               </div>
-              <span className="text-xs sm:text-sm font-bold text-emerald-900 dark:text-emerald-200 truncate">
+              <span className="text-xs sm:text-sm font-bold text-emerald-100 truncate">
                 صافي الرصيد المتبقي
               </span>
             </div>
 
-            <span className="text-[10px] sm:text-xs font-bold px-2.5 py-1 rounded-full bg-emerald-500/10 text-emerald-700 dark:text-emerald-300 border border-emerald-500/20 shrink-0 whitespace-nowrap">
+            <span className="text-[10px] sm:text-xs font-bold px-2.5 py-1 rounded-full bg-emerald-500/20 text-emerald-300 border border-emerald-400/30 shrink-0 whitespace-nowrap">
               متبقي {retentionPercent}%
             </span>
           </div>
 
-          <div className="space-y-1">
-            <p className="text-[11px] sm:text-xs text-slate-500 dark:text-slate-400">
+          <div className="space-y-1 relative">
+            <p className="text-[11px] sm:text-xs text-slate-300/80">
               الدخل المحصل ناقص إجمالي المبالغ المسحوبة
             </p>
             <div className="flex items-baseline gap-2 flex-wrap">
               <span className={`text-2xl sm:text-4xl font-black tracking-tight sensitive-amount tabular-nums ${
-                netRemaining < 0 ? 'text-rose-600 dark:text-rose-400' : 'text-slate-900 dark:text-white'
+                netRemaining < 0 ? 'text-rose-400' : 'text-white'
               }`}>
                 {netRemaining.toLocaleString('ar-EG')}
               </span>
-              <span className="text-sm sm:text-base font-bold text-emerald-600 dark:text-emerald-400">
+              <span className="text-sm sm:text-base font-bold text-emerald-400">
                 {currency.symbol}
               </span>
             </div>
           </div>
 
-          <div className="mt-3 sm:mt-4 pt-2.5 sm:pt-3 border-t border-slate-100 dark:border-slate-800/80 flex items-center justify-between text-[11px] sm:text-xs text-slate-500 dark:text-slate-400 flex-wrap gap-2">
-            <span>المحصل: <strong className="text-slate-800 dark:text-slate-200 font-bold">{receivedTotal.toLocaleString('ar-EG')}</strong> {currency.symbol}</span>
-            <span>المسحوب: <strong className="text-rose-600 dark:text-rose-400 font-bold">{totalWithdrawn.toLocaleString('ar-EG')}</strong> {currency.symbol}</span>
+          <div className="mt-4 pt-3 border-t border-white/10 flex items-center justify-between text-[11px] sm:text-xs text-slate-300 flex-wrap gap-2 relative">
+            <span>المحصل: <strong className="text-white font-bold sensitive-amount tabular-nums">{receivedTotal.toLocaleString('ar-EG')}</strong> {currency.symbol}</span>
+            <span>المسحوب: <strong className="text-rose-300 font-bold sensitive-amount tabular-nums">{totalWithdrawn.toLocaleString('ar-EG')}</strong> {currency.symbol}</span>
           </div>
         </div>
 
         {/* 2. Total Withdrawals & Expenses (إجمالي المسحوبات والمصروفات) */}
-        <div className="relative overflow-hidden rounded-3xl bg-white dark:bg-slate-900 p-4 sm:p-6 border border-slate-200/80 dark:border-slate-800 shadow-sm card-hover hover:border-rose-500/40 hover:shadow-xl hover:shadow-rose-500/5 transition-all">
+        <div className={`relative overflow-hidden ${DS.surfaces.cardInteractive} p-5 sm:p-6 hover:border-rose-500/40 hover:shadow-rose-500/5 stagger-2`}>
           <div className="flex items-center justify-between gap-2 mb-3">
             <div className="flex items-center gap-2 min-w-0">
               <div className="w-8 h-8 rounded-xl bg-rose-100 dark:bg-rose-950/60 text-rose-600 dark:text-rose-400 flex items-center justify-center shrink-0 shadow-sm">
@@ -145,7 +147,7 @@ export default function StatsCards({
       <div className="grid grid-cols-2 lg:grid-cols-4 gap-2.5 sm:gap-5">
         
         {/* 1. Received Income */}
-        <div className="relative overflow-hidden rounded-3xl bg-white dark:bg-slate-900 p-3.5 sm:p-5 border border-slate-200/80 dark:border-slate-800 shadow-sm card-hover hover:border-emerald-500/40 hover:shadow-xl hover:shadow-emerald-500/5">
+        <div className="relative overflow-hidden rounded-3xl bg-white dark:bg-slate-900 p-3.5 sm:p-5 border border-slate-200/80 dark:border-slate-800 shadow-sm card-hover hover:border-emerald-500/40 hover:shadow-xl hover:shadow-emerald-500/5 stagger-1">
           <div className="flex items-center justify-between mb-2 sm:mb-3">
             <span className="text-[10px] sm:text-xs font-bold text-emerald-700 dark:text-emerald-400 bg-emerald-50 dark:bg-emerald-950/60 border border-emerald-200 dark:border-emerald-800/60 px-2 py-0.5 rounded-full flex items-center gap-1">
               <CheckCircle2 className="w-3 h-3 shrink-0" />
@@ -175,7 +177,7 @@ export default function StatsCards({
         </div>
 
         {/* 2. Pending / Expected Income */}
-        <div className="relative overflow-hidden rounded-3xl bg-white dark:bg-slate-900 p-3.5 sm:p-5 border border-slate-200/80 dark:border-slate-800 shadow-sm card-hover hover:border-amber-500/40 hover:shadow-xl hover:shadow-amber-500/5">
+        <div className="relative overflow-hidden rounded-3xl bg-white dark:bg-slate-900 p-3.5 sm:p-5 border border-slate-200/80 dark:border-slate-800 shadow-sm card-hover hover:border-amber-500/40 hover:shadow-xl hover:shadow-amber-500/5 stagger-2">
           <div className="flex items-center justify-between mb-2 sm:mb-3">
             <span className="text-[10px] sm:text-xs font-bold text-amber-700 dark:text-amber-400 bg-amber-50 dark:bg-amber-950/60 border border-amber-200 dark:border-amber-800/60 px-2 py-0.5 rounded-full flex items-center gap-1">
               <Clock className="w-3 h-3 shrink-0" />
@@ -205,7 +207,7 @@ export default function StatsCards({
         </div>
 
         {/* 3. Total Monthly Income (Received + Pending) */}
-        <div className="relative overflow-hidden rounded-3xl bg-white dark:bg-slate-900 p-3.5 sm:p-5 border border-slate-200/80 dark:border-slate-800 shadow-sm card-hover hover:border-blue-500/40 hover:shadow-xl hover:shadow-blue-500/5">
+        <div className="relative overflow-hidden rounded-3xl bg-white dark:bg-slate-900 p-3.5 sm:p-5 border border-slate-200/80 dark:border-slate-800 shadow-sm card-hover hover:border-blue-500/40 hover:shadow-xl hover:shadow-blue-500/5 stagger-3">
           <div className="flex items-center justify-between mb-2 sm:mb-3">
             <span className="text-[10px] sm:text-xs font-bold text-blue-700 dark:text-blue-400 bg-blue-50 dark:bg-blue-950/60 border border-blue-200 dark:border-blue-800/60 px-2 py-0.5 rounded-full flex items-center gap-1">
               <TrendingUp className="w-3 h-3 shrink-0" />
@@ -237,7 +239,7 @@ export default function StatsCards({
         </div>
 
         {/* 4. Monthly Goal Progress */}
-        <div className="relative overflow-hidden rounded-3xl bg-white dark:bg-slate-900 p-3.5 sm:p-5 border border-slate-200/80 dark:border-slate-800 shadow-sm card-hover hover:border-indigo-500/40 hover:shadow-xl hover:shadow-indigo-500/5">
+        <div className="relative overflow-hidden rounded-3xl bg-white dark:bg-slate-900 p-3.5 sm:p-5 border border-slate-200/80 dark:border-slate-800 shadow-sm card-hover hover:border-indigo-500/40 hover:shadow-xl hover:shadow-indigo-500/5 stagger-4">
           <div className="flex items-center justify-between mb-2 sm:mb-3">
             <button
               onClick={onOpenGoalModal}

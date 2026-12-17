@@ -18,6 +18,7 @@ import {
 import ModalWrapper from './ModalWrapper';
 import CategoryIcon from './CategoryIcon';
 import { WALLET_TYPES, GOAL_COLORS, parseNumberInput } from '../constants';
+import { computeWalletBalance } from '../utils/finance';
 
 export default function WalletsPage({
   wallets = [],
@@ -70,24 +71,17 @@ export default function WalletsPage({
       ? `${prefix}-${crypto.randomUUID()}`
       : `${prefix}-${Date.now()}-${Math.random().toString(36).slice(2, 7)}`;
 
-  // Compute live balance for each wallet
+  // Compute live balance for each wallet using shared pure helper
   const walletsWithBalance = useMemo(() => {
     return wallets.map((w) => {
-      const initBal = parseFloat(w.initialBalance) || 0;
+      const currentBalance = computeWalletBalance(w, incomes, withdrawals, transfers);
       const incSum = incomes
         .filter((i) => i.status === 'received' && i.walletId === w.id)
         .reduce((s, i) => s + (parseFloat(i.amount) || 0), 0);
       const wthSum = withdrawals
         .filter((x) => x.walletId === w.id)
         .reduce((s, x) => s + (parseFloat(x.amount) || 0), 0);
-      const trIn = transfers
-        .filter((t) => t.toWalletId === w.id)
-        .reduce((s, t) => s + (parseFloat(t.amount) || 0), 0);
-      const trOut = transfers
-        .filter((t) => t.fromWalletId === w.id)
-        .reduce((s, t) => s + (parseFloat(t.amount) || 0), 0);
 
-      const currentBalance = initBal + incSum - wthSum + trIn - trOut;
       const meta = WALLET_TYPES.find((t) => t.id === w.type) || WALLET_TYPES[0];
       return {
         ...w,

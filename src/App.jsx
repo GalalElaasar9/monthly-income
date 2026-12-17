@@ -8,7 +8,7 @@ import IncomeModal from './components/IncomeModal';
 import WithdrawalModal from './components/WithdrawalModal';
 import WithdrawalsList from './components/WithdrawalsList';
 import WithdrawalsPage from './components/WithdrawalsPage';
-import { Wallet, Coins, Plus, Calendar, PiggyBank, Scale, BarChart3, Repeat, Calculator } from 'lucide-react';
+import { Wallet, Coins, Plus, Calendar, PiggyBank, Scale, BarChart3, Repeat, Calculator, Users } from 'lucide-react';
 import Sidebar from './components/Sidebar';
 import FinancialHealthHero from './components/FinancialHealthHero';
 import WalletsPage from './components/WalletsPage';
@@ -16,10 +16,10 @@ import DebtsPage from './components/DebtsPage';
 import AnalyticsPage from './components/AnalyticsPage';
 import RecurringPage from './components/RecurringPage';
 import ToolsPage from './components/ToolsPage';
+import ClientsPage from './components/ClientsPage';
 import GoalModal from './components/GoalModal';
 import ExportModal from './components/ExportModal';
 import SmartInsights from './components/SmartInsights';
-import StudentsManagerModal from './components/StudentsManagerModal';
 import StudentModal from './components/StudentModal';
 import JobModal from './components/JobModal';
 import AuthModal from './components/AuthModal';
@@ -522,7 +522,6 @@ export default function App() {
   const [isAuthModalOpen, setIsAuthModalOpen] = useState(false);
   const [isFirebaseModalOpen, setIsFirebaseModalOpen] = useState(false);
 
-  const [isStudentsModalOpen, setIsStudentsModalOpen] = useState(false);
   const [isStudentModalOpen, setIsStudentModalOpen] = useState(false);
   const [editingStudent, setEditingStudent] = useState(null);
 
@@ -585,7 +584,6 @@ export default function App() {
     isExportModalOpen ||
     isAuthModalOpen ||
     isFirebaseModalOpen ||
-    isStudentsModalOpen ||
     isStudentModalOpen ||
     isJobModalOpen ||
     isInstallModalOpen;
@@ -1897,7 +1895,6 @@ export default function App() {
         setIsWithdrawalModalOpen(false);
         setIsGoalModalOpen(false);
         setIsExportModalOpen(false);
-        setIsStudentsModalOpen(false);
         setIsStudentModalOpen(false);
         setIsJobModalOpen(false);
         setIsInstallModalOpen(false);
@@ -1980,7 +1977,7 @@ export default function App() {
   }
 
   return (
-    <div className={`min-h-screen bg-slate-50 dark:bg-slate-950 text-slate-800 dark:text-slate-100 flex flex-col font-sans transition-colors duration-200 ${isPrivacyMode ? 'privacy-active' : ''}`}>
+    <div className={`min-h-screen bg-slate-50 dark:bg-slate-950 fintech-ambient text-slate-800 dark:text-slate-100 flex flex-col font-sans transition-colors duration-200 ${isPrivacyMode ? 'privacy-active' : ''}`}>
       
       {/* Toast Notification Container */}
       <Toast toast={toast} onClose={() => setToast(null)} />
@@ -2045,7 +2042,7 @@ export default function App() {
           clientsCount={students.length}
           dueRecurringCount={dueRecurringCount}
           activeDebtsCount={debts.filter((d) => (parseFloat(d.totalAmount) || 0) > (parseFloat(d.paidAmount) || 0)).length}
-          onOpenStudentsModal={() => setIsStudentsModalOpen(true)}
+          onOpenStudentsModal={() => handleSwitchTab('clients')}
           onOpenAuthModal={() => setIsAuthModalOpen(true)}
           onOpenAddModal={() => {
             setEditingIncome(null);
@@ -2068,6 +2065,7 @@ export default function App() {
               { id: 'incomes', label: 'الإيرادات والدخل', icon: Wallet, count: currentMonthIncomes.length, activeCls: 'text-emerald-600 dark:text-emerald-400', badgeCls: 'bg-emerald-100 text-emerald-700 dark:bg-emerald-950/80 dark:text-emerald-300' },
               { id: 'withdrawals', label: 'المسحوبات والميزانية', icon: Coins, count: currentMonthWithdrawals.length, activeCls: 'text-rose-600 dark:text-rose-400', badgeCls: 'bg-rose-100 text-rose-700 dark:bg-rose-950/80 dark:text-rose-300' },
               { id: 'wallets', label: 'المحافظ والأهداف', icon: PiggyBank, count: wallets.length, activeCls: 'text-indigo-600 dark:text-indigo-400', badgeCls: 'bg-indigo-100 text-indigo-700 dark:bg-indigo-950/80 dark:text-indigo-300' },
+              { id: 'clients', label: profileConfig?.clientsLabel || 'الاشتراكات', icon: Users, count: students.length, activeCls: 'text-purple-600 dark:text-purple-400', badgeCls: 'bg-purple-100 text-purple-700 dark:bg-purple-950/80 dark:text-purple-300' },
               { id: 'debts', label: 'الديون والأقساط', icon: Scale, count: debts.filter((d) => (parseFloat(d.totalAmount) || 0) > (parseFloat(d.paidAmount) || 0)).length, activeCls: 'text-amber-600 dark:text-amber-400', badgeCls: 'bg-amber-100 text-amber-700 dark:bg-amber-950/80 dark:text-amber-300' },
               { id: 'recurring', label: 'الفواتير الدورية', icon: Repeat, count: dueRecurringCount > 0 ? dueRecurringCount : null, activeCls: 'text-teal-600 dark:text-teal-400', badgeCls: 'bg-teal-100 text-teal-700 dark:bg-teal-950/80 dark:text-teal-300' },
               { id: 'tools', label: 'الحاسبات الذكية', icon: Calculator, count: null, activeCls: 'text-violet-600 dark:text-violet-400', badgeCls: '' },
@@ -2125,6 +2123,7 @@ export default function App() {
             </div>
           )}
 
+        <div key={activeTab} className="page-enter">
         {activeTab === 'incomes' ? (
           <>
             {/* Financial Health Score & Quick Services Bar */}
@@ -2175,7 +2174,7 @@ export default function App() {
                 setEditingJob(job);
                 setIsJobModalOpen(true);
               }}
-              onOpenStudentsModal={() => setIsStudentsModalOpen(true)}
+              onOpenStudentsModal={() => handleSwitchTab('clients')}
               onOpenAddIncomeWithJob={handleOpenAddIncomeWithJob}
             />
 
@@ -2272,6 +2271,27 @@ export default function App() {
             openConfirm={openConfirm}
             showToast={showToast}
           />
+        ) : activeTab === 'clients' ? (
+          <ClientsPage
+            students={students}
+            currentMonthIncomes={currentMonthIncomes}
+            selectedMonth={selectedMonth}
+            currentMonthName={currentMonthName}
+            profileConfig={profileConfig}
+            currency={currency}
+            onOpenAddStudent={() => {
+              setEditingStudent(null);
+              setIsStudentModalOpen(true);
+            }}
+            onEditStudent={(std) => {
+              setEditingStudent(std);
+              setIsStudentModalOpen(true);
+            }}
+            onDeleteStudent={handleDeleteStudent}
+            onRecordStudentPayment={handleRecordStudentPayment}
+            openConfirm={openConfirm}
+            showToast={showToast}
+          />
         ) : activeTab === 'debts' ? (
           <DebtsPage
             debts={debts}
@@ -2319,6 +2339,7 @@ export default function App() {
             userName={currentUser?.name || cloudUser?.email || 'المستخدم'}
           />
         )}
+        </div>
 
       </main>
       </div>
@@ -2381,28 +2402,6 @@ export default function App() {
         defaultDate={`${selectedMonth}-01`}
         wallets={wallets}
         currency={currency}
-        showToast={showToast}
-      />
-
-      <StudentsManagerModal
-        isOpen={isStudentsModalOpen}
-        onClose={() => setIsStudentsModalOpen(false)}
-        students={students}
-        currentMonthIncomes={currentMonthIncomes}
-        selectedMonth={selectedMonth}
-        profileConfig={profileConfig}
-        currency={currency}
-        onOpenAddStudent={() => {
-          setEditingStudent(null);
-          setIsStudentModalOpen(true);
-        }}
-        onEditStudent={(std) => {
-          setEditingStudent(std);
-          setIsStudentModalOpen(true);
-        }}
-        onDeleteStudent={handleDeleteStudent}
-        onRecordStudentPayment={handleRecordStudentPayment}
-        openConfirm={openConfirm}
         showToast={showToast}
       />
 

@@ -24,7 +24,8 @@ import {
   Eye,
   EyeOff,
   Repeat,
-  Calculator
+  Calculator,
+  Users
 } from 'lucide-react';
 import { ARABIC_MONTHS } from '../constants';
 
@@ -520,16 +521,32 @@ export default function Navbar({
                       type="button"
                       onClick={() => {
                         setIsMobileMenuOpen(false);
+                        if (onSwitchTab) onSwitchTab('clients');
+                      }}
+                      className={`py-2 px-2 rounded-xl text-xs font-bold transition flex items-center justify-center gap-1.5 whitespace-nowrap ${
+                        activeTab === 'clients'
+                          ? 'bg-white dark:bg-slate-700 text-purple-600 dark:text-purple-400 shadow-sm'
+                          : 'text-slate-600 dark:text-slate-400'
+                      }`}
+                    >
+                      <Users className="w-3.5 h-3.5 text-purple-500 shrink-0" />
+                      <span>الاشتراكات</span>
+                    </button>
+
+                    <button
+                      type="button"
+                      onClick={() => {
+                        setIsMobileMenuOpen(false);
                         if (onSwitchTab) onSwitchTab('analytics');
                       }}
-                      className={`col-span-2 py-2 px-2 rounded-xl text-xs font-bold transition flex items-center justify-center gap-1.5 whitespace-nowrap ${
+                      className={`py-2 px-2 rounded-xl text-xs font-bold transition flex items-center justify-center gap-1.5 whitespace-nowrap ${
                         activeTab === 'analytics'
                           ? 'bg-white dark:bg-slate-700 text-blue-600 dark:text-blue-400 shadow-sm'
                           : 'text-slate-600 dark:text-slate-400'
                       }`}
                     >
                       <BarChart3 className="w-3.5 h-3.5 text-blue-500 shrink-0" />
-                      <span>التقارير السنوية والتحليلات</span>
+                      <span>التقارير</span>
                     </button>
                   </div>
 

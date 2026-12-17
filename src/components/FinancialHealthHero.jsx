@@ -1,5 +1,7 @@
 import React, { useMemo } from 'react';
-import { ShieldCheck, ArrowLeftRight, Repeat, Calculator, BarChart3, Sparkles } from 'lucide-react';
+import { ShieldCheck, ArrowLeftRight, Repeat, Calculator, BarChart3 } from 'lucide-react';
+import { computeFinancialHealthScore } from '../utils/finance';
+import { DS } from '../designSystem';
 
 export default function FinancialHealthHero({
   receivedTotal = 0,
@@ -12,42 +14,19 @@ export default function FinancialHealthHero({
   dueRecurringCount = 0,
   onNavigateTab
 }) {
-  const health = useMemo(() => {
-    let score = 55;
-    if (receivedTotal > 0) {
-      const retention = (receivedTotal - totalWithdrawn) / receivedTotal;
-      if (retention >= 0.35) score += 20;
-      else if (retention >= 0.15) score += 12;
-      else if (retention < 0) score -= 15;
-    }
-    if (monthlyGoal > 0 && receivedTotal >= monthlyGoal) score += 10;
-    if (savingsGoals.length > 0) score += 8;
-
-    // Budget compliance check
-    const totalSpent = withdrawals.reduce((s, w) => s + (parseFloat(w.amount) || 0), 0);
-    const exceeded = budgets.some((b) => {
-      const spent =
-        b.category === '__overall__'
-          ? totalSpent
-          : withdrawals
-              .filter((w) => (w.reason || '').trim() === b.category)
-              .reduce((s, w) => s + (parseFloat(w.amount) || 0), 0);
-      return b.limit > 0 && spent > b.limit;
-    });
-    if (exceeded) score -= 12;
-    else if (budgets.length > 0) score += 7;
-
-    // Active debt ratio
-    const activeDebt = debts
-      .filter((d) => d.type === 'owed_by_me')
-      .reduce((s, d) => s + Math.max(0, (parseFloat(d.totalAmount) || 0) - (parseFloat(d.paidAmount) || 0)), 0);
-    if (receivedTotal > 0 && activeDebt > receivedTotal * 2) score -= 10;
-
-    score = Math.max(20, Math.min(100, Math.round(score)));
-    const label = score >= 80 ? 'ممتاز' : score >= 60 ? 'جيد ومستقر' : 'يحتاج متابعة';
-    const color = score >= 80 ? '#10b981' : score >= 60 ? '#3b82f6' : '#f59e0b';
-    return { score, label, color };
-  }, [receivedTotal, totalWithdrawn, monthlyGoal, budgets, withdrawals, savingsGoals, debts]);
+  const health = useMemo(
+    () =>
+      computeFinancialHealthScore({
+        receivedTotal,
+        totalWithdrawn,
+        monthlyGoal,
+        budgets,
+        withdrawals,
+        savingsGoals,
+        debts
+      }),
+    [receivedTotal, totalWithdrawn, monthlyGoal, budgets, withdrawals, savingsGoals, debts]
+  );
 
   const circumference = 2 * Math.PI * 28;
   const strokeDashoffset = circumference - (health.score / 100) * circumference;

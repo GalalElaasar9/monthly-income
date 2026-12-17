@@ -10,6 +10,7 @@ import {
   Plus
 } from 'lucide-react';
 import { CURRENCIES, parseNumberInput } from '../constants';
+import { computeZakat, computeInstallmentPlan } from '../utils/finance';
 
 export default function ToolsPage({
   receivedTotal = 0,
@@ -45,17 +46,17 @@ export default function ToolsPage({
   const [zReceivables, setZReceivables] = useState('0');
   const [zDebts, setZDebts] = useState('0');
 
-  const zakatCalc = useMemo(() => {
-    const cash = parseNumberInput(zCash);
-    const goldVal = parseNumberInput(zGoldGrams) * parseNumberInput(zGoldPrice);
-    const rec = parseNumberInput(zReceivables);
-    const deb = parseNumberInput(zDebts);
-    const netWealth = Math.max(0, cash + goldVal + rec - deb);
-    const nisab = 85 * parseNumberInput(zGoldPrice);
-    const isDue = nisab > 0 && netWealth >= nisab;
-    const zakatAmount = isDue ? Math.round(netWealth * 0.025) : 0;
-    return { netWealth, nisab, isDue, zakatAmount };
-  }, [zCash, zGoldGrams, zGoldPrice, zReceivables, zDebts]);
+  const zakatCalc = useMemo(
+    () =>
+      computeZakat({
+        cash: parseNumberInput(zCash),
+        goldGrams: parseNumberInput(zGoldGrams),
+        goldPricePerGram: parseNumberInput(zGoldPrice),
+        receivables: parseNumberInput(zReceivables),
+        debts: parseNumberInput(zDebts)
+      }),
+    [zCash, zGoldGrams, zGoldPrice, zReceivables, zDebts]
+  );
 
   // 3. Loan / Installment Calculator State
   const [loanPrice, setLoanPrice] = useState('30000');
@@ -63,15 +64,16 @@ export default function ToolsPage({
   const [loanRate, setLoanRate] = useState('18');
   const [loanMonths, setLoanMonths] = useState('12');
 
-  const loanCalc = useMemo(() => {
-    const principal = Math.max(0, parseNumberInput(loanPrice) - parseNumberInput(loanDown));
-    const annualRate = Math.max(0, parseNumberInput(loanRate));
-    const months = Math.max(1, parseInt(loanMonths, 10) || 1);
-    const totalInterest = Math.round(principal * (annualRate / 100) * (months / 12));
-    const totalPayable = principal + totalInterest;
-    const monthlyPayment = Math.round(totalPayable / months);
-    return { principal, totalInterest, totalPayable, monthlyPayment, months };
-  }, [loanPrice, loanDown, loanRate, loanMonths]);
+  const loanCalc = useMemo(
+    () =>
+      computeInstallmentPlan({
+        totalPrice: parseNumberInput(loanPrice),
+        downPayment: parseNumberInput(loanDown),
+        annualRate: parseNumberInput(loanRate),
+        months: parseInt(loanMonths, 10) || 1
+      }),
+    [loanPrice, loanDown, loanRate, loanMonths]
+  );
 
   // 4. Currency Converter State
   const [fxAmount, setFxAmount] = useState('100');
