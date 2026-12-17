@@ -2264,9 +2264,9 @@ export default function App() {
         />
 
       {/* Independent Scrollable Main Content */}
-      <main ref={mainScrollRef} className="flex-1 min-w-0 lg:h-full lg:overflow-y-auto px-3 sm:px-6 lg:px-8 xl:px-10 py-4 sm:py-7 pb-24 lg:pb-10 animate-fade-in">
+      <main ref={mainScrollRef} className="flex-1 min-w-0 lg:h-full lg:overflow-y-auto px-3 sm:px-6 lg:px-8 xl:px-10 py-4 sm:py-7 pb-24 lg:pb-10 animate-fade-in transition-all duration-300">
         {/* Compact Workspace Bar (Only shown on mobile/tablet OR when desktop right sidebar is closed) */}
-        <div className={`items-center justify-between gap-2 mb-5 pb-3 border-b border-slate-200/80 dark:border-slate-800/80 ${isDesktopSidebarCollapsed ? 'flex' : 'flex lg:hidden'}`}>
+        <div className={`items-center justify-between gap-2 mb-5 pb-3 border-b border-slate-200/80 dark:border-slate-800/80 transition-all duration-300 ${isDesktopSidebarCollapsed ? 'flex animate-fade-in' : 'flex lg:hidden'}`}>
           <div className="flex items-center gap-2 min-w-0">
             <button
               type="button"

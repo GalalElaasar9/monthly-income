@@ -58,10 +58,31 @@ export default function Sidebar({
   const year = parseInt(yearStr, 10) || new Date().getFullYear();
   const monthIndex = Math.max(0, (parseInt(monthStr, 10) || 1) - 1);
   const [pickerYear, setPickerYear] = useState(year);
+  const [mobileMounted, setMobileMounted] = useState(false);
+  const [mobileActive, setMobileActive] = useState(false);
 
   useEffect(() => {
     setPickerYear(year);
   }, [year]);
+
+  useEffect(() => {
+    let timer;
+    if (isMobileOpen) {
+      setMobileMounted(true);
+      const raf = requestAnimationFrame(() => {
+        requestAnimationFrame(() => {
+          setMobileActive(true);
+        });
+      });
+      return () => cancelAnimationFrame(raf);
+    } else {
+      setMobileActive(false);
+      timer = setTimeout(() => {
+        setMobileMounted(false);
+      }, 300);
+      return () => clearTimeout(timer);
+    }
+  }, [isMobileOpen]);
 
   useEffect(() => {
     if (!isMobileOpen && !isMonthPickerOpen) return;
@@ -344,19 +365,28 @@ export default function Sidebar({
 
   return (
     <>
-      {/* Desktop Fixed Right Sidebar (Stationary on right; collapsible via toggle button) */}
-      {!isDesktopCollapsed && (
-        <aside className="hidden lg:flex lg:flex-col lg:w-64 xl:w-72 shrink-0 border-l border-slate-200/80 dark:border-slate-800/80 bg-white/95 dark:bg-slate-900/95 backdrop-blur-xl h-full p-4 justify-between overflow-y-auto overscroll-contain transition-all duration-300">
+      {/* Desktop Fixed Right Sidebar (Smooth width, opacity & slide transition on open/close) */}
+      <aside
+        aria-hidden={isDesktopCollapsed}
+        className={`hidden lg:block shrink-0 bg-white/95 dark:bg-slate-900/95 backdrop-blur-xl h-full overflow-hidden transition-[width,opacity,transform,border-color] duration-300 ease-[cubic-bezier(0.16,1,0.3,1)] ${
+          isDesktopCollapsed
+            ? 'lg:w-0 opacity-0 translate-x-4 pointer-events-none border-l-0'
+            : 'lg:w-64 xl:w-72 opacity-100 translate-x-0 border-l border-slate-200/80 dark:border-slate-800/80'
+        }`}
+      >
+        <div className="w-64 xl:w-72 h-full flex flex-col justify-between p-4 overflow-y-auto overscroll-contain">
           {renderSidebarBody(false)}
-        </aside>
-      )}
+        </div>
+      </aside>
 
-      {/* Mobile & Tablet Right Slide-Out Sidebar Drawer (Portal to document.body) */}
-      {isMobileOpen && typeof document !== 'undefined' && createPortal(
+      {/* Mobile & Tablet Right Slide-Out Sidebar Drawer (Smooth enter & exit transition via Portal) */}
+      {mobileMounted && typeof document !== 'undefined' && createPortal(
         <div className="lg:hidden fixed inset-0 z-[95] flex" dir="rtl">
           <div
             onClick={onCloseMobile}
-            className="fixed inset-0 bg-slate-950/60 backdrop-blur-sm animate-fade-in touch-none"
+            className={`fixed inset-0 bg-slate-950/60 backdrop-blur-sm touch-none transition-opacity duration-300 ease-out ${
+              mobileActive ? 'opacity-100' : 'opacity-0 pointer-events-none'
+            }`}
             aria-hidden="true"
           />
           <aside
@@ -364,7 +394,9 @@ export default function Sidebar({
             aria-modal="true"
             aria-label="القائمة الجانبية"
             onClick={(e) => e.stopPropagation()}
-            className="fixed inset-y-0 right-0 z-10 w-[85vw] max-w-[320px] h-full bg-white dark:bg-slate-900 border-l border-slate-200 dark:border-slate-800 shadow-2xl flex flex-col justify-between p-4 overflow-y-auto overscroll-contain animate-drawer-rtl"
+            className={`fixed inset-y-0 right-0 z-10 w-[85vw] max-w-[320px] h-full bg-white dark:bg-slate-900 border-l border-slate-200 dark:border-slate-800 shadow-2xl flex flex-col justify-between p-4 overflow-y-auto overscroll-contain transition-transform duration-300 ease-[cubic-bezier(0.16,1,0.3,1)] transform ${
+              mobileActive ? 'translate-x-0' : 'translate-x-full'
+            }`}
           >
             {renderSidebarBody(true)}
           </aside>

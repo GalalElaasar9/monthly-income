@@ -250,7 +250,7 @@ export default function ClientsPage({
   };
 
   return (
-    <div className="space-y-6 pb-12">
+    <div className="space-y-6 pb-3">
       {/* Executive Page Header */}
       <div className={`${DS.surfaces.card} p-5 sm:p-6 flex flex-col sm:flex-row sm:items-center justify-between gap-4`}>
         <div className="flex items-center gap-3.5">
