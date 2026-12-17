@@ -11,13 +11,16 @@ import {
   AlertTriangle,
   Layers,
   MessageCircle,
-  Sparkles
+  Sparkles,
+  Tag,
+  X
 } from 'lucide-react';
 import { DS } from '../designSystem';
 import { buildWhatsAppPaymentUrl } from '../utils/finance';
 
 export default function ClientsPage({
   students = [],
+  clientGroups = [],
   currentMonthIncomes = [],
   selectedMonth = '',
   currentMonthName = '',
@@ -27,16 +30,21 @@ export default function ClientsPage({
   onEditStudent,
   onDeleteStudent,
   onRecordStudentPayment,
+  onAddClientGroup,
+  onDeleteClientGroup,
   openConfirm,
   showToast
 }) {
-  const clientsLabel = profileConfig?.clientsLabel || 'العملاء والمشتركين';
-  const clientSingular = profileConfig?.clientSingular || 'عميل';
-  const groupLabel = profileConfig?.groupLabel || 'الفئة / الباقة';
+  const clientsLabel = profileConfig?.clientsLabel || 'العملاء والطلاب والاشتراكات';
+  const clientSingular = profileConfig?.clientSingular || 'مشترك';
+  const groupLabel = profileConfig?.groupLabel || 'الفئة / الباقة / المرحلة';
 
   const [search, setSearch] = useState('');
   const [filter, setFilter] = useState('all'); // all, paid, unpaid, overdue
   const [groupFilter, setGroupFilter] = useState('all');
+  const [isAddingGroup, setIsAddingGroup] = useState(false);
+  const [newGroupLabel, setNewGroupLabel] = useState('');
+  const [newGroupFee, setNewGroupFee] = useState('');
 
   const isMonthEndingSoon = useMemo(() => {
     try {
@@ -75,17 +83,25 @@ export default function ClientsPage({
 
   const groupBreakdownList = useMemo(() => {
     const map = new Map();
-    const presets = profileConfig?.groupPresets || [];
-    presets.forEach((p) => {
-      if (!map.has(p.label)) {
-        map.set(p.label, { label: p.label, items: [], collected: 0, remaining: 0, paid: 0 });
+    const savedGroups = Array.isArray(clientGroups) ? clientGroups : [];
+    savedGroups.forEach((p) => {
+      if (p?.label && !map.has(p.label)) {
+        map.set(p.label, {
+          id: p.id || null,
+          label: p.label,
+          defaultFee: Number(p.defaultFee) || 0,
+          items: [],
+          collected: 0,
+          remaining: 0,
+          paid: 0
+        });
       }
     });
 
     clientsWithStatus.forEach((s) => {
       const key = s.groupName || 'عام';
       if (!map.has(key)) {
-        map.set(key, { label: key, items: [], collected: 0, remaining: 0, paid: 0 });
+        map.set(key, { id: null, label: key, defaultFee: 0, items: [], collected: 0, remaining: 0, paid: 0 });
       }
       const entry = map.get(key);
       entry.items.push(s);
@@ -97,8 +113,39 @@ export default function ClientsPage({
       }
     });
 
-    return Array.from(map.values()).filter((g) => g.items.length > 0 || presets.some((p) => p.label === g.label));
-  }, [clientsWithStatus, profileConfig]);
+    return Array.from(map.values());
+  }, [clientsWithStatus, clientGroups]);
+
+  const handleCreateGroupSubmit = (e) => {
+    e.preventDefault();
+    const cleanLabel = newGroupLabel.trim();
+    if (!cleanLabel) {
+      showToast('يرجى كتابة اسم الفئة أولاً', 'error');
+      return;
+    }
+    const feeVal = Math.max(0, parseFloat(newGroupFee) || 0);
+    if (groupBreakdownList.some((g) => g.label.toLowerCase() === cleanLabel.toLowerCase())) {
+      showToast(`الفئة "${cleanLabel}" موجودة بالفعل`, 'info');
+      return;
+    }
+    onAddClientGroup?.({ label: cleanLabel, defaultFee: feeVal });
+    setNewGroupLabel('');
+    setNewGroupFee('');
+    setIsAddingGroup(false);
+  };
+
+  const handleDeleteGroupClick = (grpLabel) => {
+    openConfirm({
+      title: 'حذف الفئة',
+      message: `هل أنت متأكد من حذف فئة "${grpLabel}"؟ إذا كان هناك مسجلين تحتها سيتم نقلهم إلى "عام" دون حذف بياناتهم.`,
+      confirmText: 'نعم، حذف الفئة',
+      isDanger: true,
+      onConfirm: () => {
+        if (groupFilter === grpLabel) setGroupFilter('all');
+        onDeleteClientGroup?.(grpLabel);
+      }
+    });
+  };
 
   const filteredClients = useMemo(() => {
     const q = search.trim().toLowerCase();
@@ -230,45 +277,132 @@ export default function ClientsPage({
         </div>
       </div>
 
-      {/* Group / Plan Breakdown Filter Cards */}
-      {groupBreakdownList.length > 0 && (
-        <div className={`${DS.surfaces.card} p-4 sm:p-5 space-y-3`}>
-          <div className="flex items-center justify-between text-xs">
-            <span className="font-bold text-slate-700 dark:text-slate-300 flex items-center gap-1.5">
-              <Layers className="w-4 h-4 text-purple-600 dark:text-purple-400" />
-              <span>توزيع {groupLabel} (اضغط للفلترة):</span>
-            </span>
+      {/* Group / Plan Breakdown Filter Cards + Add/Delete Categories */}
+      <div className={`${DS.surfaces.card} p-4 sm:p-5 space-y-3.5`}>
+        <div className="flex flex-wrap items-center justify-between gap-2 text-xs">
+          <span className="font-bold text-slate-700 dark:text-slate-300 flex items-center gap-1.5">
+            <Layers className="w-4 h-4 text-purple-600 dark:text-purple-400" />
+            <span>إدارة {groupLabel} ({groupBreakdownList.length}):</span>
+          </span>
+
+          <div className="flex items-center gap-2">
             {groupFilter !== 'all' && (
               <button
                 type="button"
                 onClick={() => setGroupFilter('all')}
-                className="text-[11px] font-bold text-purple-600 dark:text-purple-400 hover:underline"
+                className="text-[11px] font-bold text-purple-600 dark:text-purple-400 hover:underline px-2 py-1"
               >
                 عرض جميع الفئات
               </button>
             )}
+            {onAddClientGroup && (
+              <button
+                type="button"
+                onClick={() => setIsAddingGroup((prev) => !prev)}
+                className={`inline-flex items-center gap-1 px-3 py-1.5 rounded-xl text-[11px] font-bold transition ${
+                  isAddingGroup
+                    ? 'bg-slate-200 dark:bg-slate-800 text-slate-700 dark:text-slate-200'
+                    : 'bg-purple-50 dark:bg-purple-950/50 text-purple-700 dark:text-purple-300 border border-purple-200/80 dark:border-purple-800/60 hover:bg-purple-100'
+                }`}
+              >
+                {isAddingGroup ? <X className="w-3.5 h-3.5" /> : <Plus className="w-3.5 h-3.5" />}
+                <span>{isAddingGroup ? 'إلغاء' : 'إضافة فئة جديدة'}</span>
+              </button>
+            )}
           </div>
+        </div>
 
+        {isAddingGroup && (
+          <form
+            onSubmit={handleCreateGroupSubmit}
+            className="p-3.5 rounded-2xl bg-purple-50/50 dark:bg-purple-950/20 border border-purple-200/80 dark:border-purple-800/60 grid grid-cols-1 sm:grid-cols-12 gap-2.5 items-end"
+          >
+            <div className="sm:col-span-6">
+              <label className="block text-[11px] font-bold text-slate-700 dark:text-slate-300 mb-1">
+                اسم الفئة / المرحلة / الباقة
+              </label>
+              <input
+                type="text"
+                required
+                placeholder="مثال: أولى ثانوي، باقة VIP، تصميم مواقع..."
+                value={newGroupLabel}
+                onChange={(e) => setNewGroupLabel(e.target.value)}
+                className="w-full px-3 py-2 rounded-xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-700 text-xs text-slate-900 dark:text-white outline-none focus:ring-2 focus:ring-purple-500"
+              />
+            </div>
+            <div className="sm:col-span-3">
+              <label className="block text-[11px] font-bold text-slate-700 dark:text-slate-300 mb-1">
+                القيمة الافتراضية ({currency.symbol})
+              </label>
+              <input
+                type="number"
+                min="0"
+                step="any"
+                placeholder="اختياري (مثال: 300)"
+                value={newGroupFee}
+                onChange={(e) => setNewGroupFee(e.target.value)}
+                className="w-full px-3 py-2 rounded-xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-700 text-xs font-bold text-slate-900 dark:text-white outline-none focus:ring-2 focus:ring-purple-500"
+              />
+            </div>
+            <div className="sm:col-span-3">
+              <button
+                type="submit"
+                className="w-full py-2 px-4 rounded-xl bg-purple-600 hover:bg-purple-500 text-white text-xs font-bold shadow-sm transition active:scale-95 flex items-center justify-center gap-1"
+              >
+                <Tag className="w-3.5 h-3.5" />
+                <span>حفظ الفئة</span>
+              </button>
+            </div>
+          </form>
+        )}
+
+        {groupBreakdownList.length === 0 ? (
+          <div className="py-4 text-center text-xs text-slate-400">
+            لا توجد فئات مضافة بعد — اضغط <strong>+ إضافة فئة جديدة</strong> لتنظيم الطلاب أو المشتركين أو الباقات حسب عملك.
+          </div>
+        ) : (
           <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-3">
             {groupBreakdownList.map((grp) => {
               const isSelected = groupFilter === grp.label;
               const pct = grp.items.length > 0 ? Math.round((grp.paid / grp.items.length) * 100) : 0;
               return (
-                <button
+                <div
                   key={grp.label}
-                  type="button"
+                  role="button"
+                  tabIndex={0}
                   onClick={() => setGroupFilter(isSelected ? 'all' : grp.label)}
-                  className={`p-3.5 rounded-2xl border text-right transition-all ${
+                  onKeyDown={(e) => {
+                    if (e.key === 'Enter' || e.key === ' ') {
+                      e.preventDefault();
+                      setGroupFilter(isSelected ? 'all' : grp.label);
+                    }
+                  }}
+                  className={`p-3.5 rounded-2xl border text-right transition-all cursor-pointer group relative ${
                     isSelected
                       ? 'border-purple-500 bg-purple-50/70 dark:bg-purple-950/40 ring-2 ring-purple-500/20'
                       : 'border-slate-200/80 dark:border-slate-800 bg-slate-50/70 dark:bg-slate-800/40 hover:border-purple-300'
                   }`}
                 >
-                  <div className="flex items-center justify-between text-xs font-bold mb-2">
+                  <div className="flex items-center justify-between gap-2 text-xs font-bold mb-2">
                     <span className="text-purple-700 dark:text-purple-300 truncate">{grp.label}</span>
-                    <span className="text-[11px] text-slate-500">
-                      {grp.paid}/{grp.items.length} سددوا
-                    </span>
+                    <div className="flex items-center gap-1.5 shrink-0">
+                      <span className="text-[11px] text-slate-500">
+                        {grp.paid}/{grp.items.length} سددوا
+                      </span>
+                      {onDeleteClientGroup && grp.label !== 'عام' && (
+                        <button
+                          type="button"
+                          onClick={(e) => {
+                            e.stopPropagation();
+                            handleDeleteGroupClick(grp.label);
+                          }}
+                          className="p-1 rounded-lg text-slate-400 hover:text-rose-600 hover:bg-rose-50 dark:hover:bg-rose-950/50 transition"
+                          title={`حذف فئة ${grp.label}`}
+                        >
+                          <Trash2 className="w-3.5 h-3.5" />
+                        </button>
+                      )}
+                    </div>
                   </div>
                   <div className="flex items-center justify-between text-[11px] mb-1.5">
                     <span className="text-emerald-600 dark:text-emerald-400 font-bold sensitive-amount">
@@ -281,12 +415,12 @@ export default function ClientsPage({
                   <div className="w-full h-1.5 rounded-full bg-white dark:bg-slate-900 overflow-hidden">
                     <div className="h-full bg-purple-500 rounded-full transition-all" style={{ width: `${pct}%` }} />
                   </div>
-                </button>
+                </div>
               );
             })}
           </div>
-        </div>
-      )}
+        )}
+      </div>
 
       {/* Search & Status Filters + Directory Cards */}
       <div className={`${DS.surfaces.card} overflow-hidden`}>

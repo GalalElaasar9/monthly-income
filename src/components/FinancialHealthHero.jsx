@@ -1,5 +1,5 @@
 import React, { useMemo } from 'react';
-import { ShieldCheck, ArrowLeftRight, Repeat, Calculator, BarChart3, Users, Coins, Scale } from 'lucide-react';
+import { ShieldCheck, ArrowLeftRight, Repeat, Calculator, Users } from 'lucide-react';
 import { computeFinancialHealthScore } from '../utils/finance';
 import { DS } from '../designSystem';
 
@@ -36,108 +36,15 @@ export default function FinancialHealthHero({
     (d) => (parseFloat(d.totalAmount) || 0) > (parseFloat(d.paidAmount) || 0)
   ).length;
 
-  const profileId = profileConfig?.id || 'personal';
-  const quickServices = useMemo(() => {
-    if (profileId === 'business') {
-      return [
-        {
-          tab: 'clients',
-          title: profileConfig?.clientsLabel || 'العملاء والمشتركين',
-          sub: `${clientsCount} مشترك مسجل`,
-          icon: Users,
-          cls: 'bg-purple-50 dark:bg-purple-950/40 text-purple-600 dark:text-purple-400'
-        },
-        {
-          tab: 'withdrawals',
-          title: 'مصاريف التشغيل',
-          sub: 'التكاليف وسقوف الإنفاق',
-          icon: Coins,
-          cls: 'bg-rose-50 dark:bg-rose-950/40 text-rose-600 dark:text-rose-400'
-        },
-        {
-          tab: 'recurring',
-          title: 'الالتزامات الدورية',
-          sub: dueRecurringCount > 0 ? `${dueRecurringCount} مستحق للترحيل` : 'إيجارات ورواتب ثابتة',
-          icon: Repeat,
-          cls: 'bg-teal-50 dark:bg-teal-950/40 text-teal-600 dark:text-teal-400'
-        },
-        {
-          tab: 'analytics',
-          title: 'تقارير الأرباح و PDF',
-          sub: 'أداء المشروع السنوي',
-          icon: BarChart3,
-          cls: 'bg-blue-50 dark:bg-blue-950/40 text-blue-600 dark:text-blue-400'
-        }
-      ];
-    }
-
-    if (profileId === 'employee') {
-      return [
-        {
-          tab: 'withdrawals',
-          title: 'الميزانية والمصاريف',
-          sub: 'سقوف الإنفاق الشهرية',
-          icon: Coins,
-          cls: 'bg-rose-50 dark:bg-rose-950/40 text-rose-600 dark:text-rose-400'
-        },
-        {
-          tab: 'debts',
-          title: 'الأقساط والالتزامات',
-          sub: activeDebtsCount > 0 ? `${activeDebtsCount} قسط نشط` : 'تتبع الأقساط والديون',
-          icon: Scale,
-          cls: 'bg-amber-50 dark:bg-amber-950/40 text-amber-600 dark:text-amber-400'
-        },
-        {
-          tab: 'wallets',
-          title: 'المحافظ والادخار',
-          sub: 'الأرصدة وأهداف التوفير',
-          icon: ArrowLeftRight,
-          cls: 'bg-indigo-50 dark:bg-indigo-950/40 text-indigo-600 dark:text-indigo-400'
-        },
-        {
-          tab: 'tools',
-          title: 'الحاسبات الذكية',
-          sub: 'تقسيم 50/30/20 والأقساط',
-          icon: Calculator,
-          cls: 'bg-violet-50 dark:bg-violet-950/40 text-violet-600 dark:text-violet-400'
-        }
-      ];
-    }
-
-    if (profileId === 'freelancer' || profileId === 'teacher') {
-      return [
-        {
-          tab: 'clients',
-          title: profileConfig?.clientsLabel || 'العملاء والاشتراكات',
-          sub: `${clientsCount} ${profileConfig?.clientSingular || 'عميل'} مسجل`,
-          icon: Users,
-          cls: 'bg-purple-50 dark:bg-purple-950/40 text-purple-600 dark:text-purple-400'
-        },
-        {
-          tab: 'wallets',
-          title: 'المحافظ والتحويل',
-          sub: 'إدارة الأرصدة والأهداف',
-          icon: ArrowLeftRight,
-          cls: 'bg-indigo-50 dark:bg-indigo-950/40 text-indigo-600 dark:text-indigo-400'
-        },
-        {
-          tab: 'recurring',
-          title: 'الفواتير الدورية',
-          sub: dueRecurringCount > 0 ? `${dueRecurringCount} مستحق للترحيل` : 'العقود والمصاريف المتكررة',
-          icon: Repeat,
-          cls: 'bg-teal-50 dark:bg-teal-950/40 text-teal-600 dark:text-teal-400'
-        },
-        {
-          tab: 'analytics',
-          title: 'التقارير و PDF',
-          sub: 'مقارنة سنوية شاملة',
-          icon: BarChart3,
-          cls: 'bg-blue-50 dark:bg-blue-950/40 text-blue-600 dark:text-blue-400'
-        }
-      ];
-    }
-
-    return [
+  const quickServices = useMemo(
+    () => [
+      {
+        tab: 'clients',
+        title: profileConfig?.clientsLabel || 'الطلاب والعملاء والاشتراكات',
+        sub: `${clientsCount} مشترك مسجل`,
+        icon: Users,
+        cls: 'bg-purple-50 dark:bg-purple-950/40 text-purple-600 dark:text-purple-400'
+      },
       {
         tab: 'wallets',
         title: 'المحافظ والتحويل',
@@ -148,26 +55,20 @@ export default function FinancialHealthHero({
       {
         tab: 'recurring',
         title: 'الفواتير الدورية',
-        sub: dueRecurringCount > 0 ? `${dueRecurringCount} مستحق للترحيل` : 'الرواتب والاشتراكات',
+        sub: dueRecurringCount > 0 ? `${dueRecurringCount} مستحق للترحيل` : 'الرواتب والإيجارات والاشتراكات',
         icon: Repeat,
         cls: 'bg-teal-50 dark:bg-teal-950/40 text-teal-600 dark:text-teal-400'
       },
       {
         tab: 'tools',
-        title: 'الحاسبات الذكية',
-        sub: 'زكاة • أقساط • 50/30/20',
+        title: 'الحاسبات والتقارير',
+        sub: activeDebtsCount > 0 ? `${activeDebtsCount} التزام نشط • زكاة وأقساط` : 'زكاة • أقساط • 50/30/20',
         icon: Calculator,
         cls: 'bg-violet-50 dark:bg-violet-950/40 text-violet-600 dark:text-violet-400'
-      },
-      {
-        tab: 'analytics',
-        title: 'التقارير و PDF',
-        sub: 'مقارنة سنوية شاملة',
-        icon: BarChart3,
-        cls: 'bg-blue-50 dark:bg-blue-950/40 text-blue-600 dark:text-blue-400'
       }
-    ];
-  }, [profileId, profileConfig, clientsCount, dueRecurringCount, activeDebtsCount]);
+    ],
+    [profileConfig, clientsCount, dueRecurringCount, activeDebtsCount]
+  );
 
   return (
     <div className="mb-6 grid grid-cols-1 lg:grid-cols-12 gap-4">

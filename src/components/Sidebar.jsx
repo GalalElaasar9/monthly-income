@@ -10,7 +10,6 @@ import {
   Calculator,
   Users,
   Plus,
-  Settings,
   ShieldCheck,
   X,
   Moon,
@@ -73,16 +72,14 @@ export default function Sidebar({
         { id: 'recurring', title: 'الفواتير الدورية', icon: Repeat, badge: dueRecurringCount > 0 ? dueRecurringCount : null }
       ]
     },
-    {
-      label: 'الثروة والالتزامات',
-      items: [
-        { id: 'wallets', title: 'المحافظ والأهداف', icon: PiggyBank },
-        { id: 'debts', title: 'الديون والأقساط', icon: Scale, badge: activeDebtsCount > 0 ? activeDebtsCount : null },
-        ...(profileConfig?.enableClients
-          ? [{ id: 'clients', title: profileConfig.clientsLabel || 'العملاء والاشتراكات', icon: Users, badge: clientsCount > 0 ? clientsCount : null }]
-          : [])
-      ]
-    },
+      {
+        label: 'الثروة والالتزامات',
+        items: [
+          { id: 'wallets', title: 'المحافظ والأهداف', icon: PiggyBank },
+          { id: 'debts', title: 'الديون والأقساط', icon: Scale, badge: activeDebtsCount > 0 ? activeDebtsCount : null },
+          { id: 'clients', title: profileConfig?.clientsLabel || 'الطلاب والعملاء والاشتراكات', icon: Users, badge: clientsCount > 0 ? clientsCount : null }
+        ]
+      },
     {
       label: 'الخدمات والتحليلات',
       items: [
@@ -121,26 +118,6 @@ export default function Sidebar({
             </button>
           </div>
         )}
-
-        {/* Domain Profile Switcher Pill */}
-        <button
-          type="button"
-          onClick={() => (isMobile ? handleMobileAction(onOpenAuthModal) : onOpenAuthModal?.())}
-          className="w-full p-3 rounded-2xl bg-gradient-to-l from-slate-50 to-emerald-50/40 dark:from-slate-800/80 dark:to-emerald-950/30 border border-slate-200/80 dark:border-slate-700/80 flex items-center justify-between text-right hover:border-emerald-500/50 hover:shadow-sm transition group"
-        >
-          <div className="min-w-0">
-            <span className="text-[10px] text-slate-400 flex items-center gap-1.5">
-              <span className="w-1.5 h-1.5 rounded-full bg-emerald-500 animate-pulse shrink-0" />
-              <span>وضع المنصة النشط</span>
-            </span>
-            <span className="text-xs font-extrabold text-slate-900 dark:text-white truncate block mt-0.5">
-              {profileConfig?.label || 'إدارة مالية شاملة'}
-            </span>
-          </div>
-          <div className="w-7 h-7 rounded-xl bg-white dark:bg-slate-900 border border-slate-200/80 dark:border-slate-700 flex items-center justify-center text-slate-400 group-hover:text-emerald-600 dark:group-hover:text-emerald-400 transition shrink-0">
-            <Settings className="w-3.5 h-3.5" />
-          </div>
-        </button>
 
         {/* Quick Actions */}
         <div className="grid grid-cols-2 gap-2">

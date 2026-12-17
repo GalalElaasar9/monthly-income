@@ -16,7 +16,6 @@ import {
   ArrowUpRight
 } from 'lucide-react';
 import ModalWrapper from './ModalWrapper';
-import { USER_PROFILES, CURRENCIES, getProfileConfig } from '../constants';
 
 export default function AuthModal({
   isOpen,
@@ -29,34 +28,9 @@ export default function AuthModal({
   onOpenCloudLogin,
   incomesCount = 0,
   studentsCount = 0,
-  walletsCount = 0,
   withdrawalsCount = 0,
-  workProfile = 'personal',
-  onChangeWorkProfile,
-  onApplyProfileTemplates,
-  currency,
-  onChangeCurrency,
-  onSaveUser,
   onLogout
 }) {
-  const activeProfConfig = getProfileConfig(workProfile);
-  const [name, setName] = useState(currentUser?.name || '');
-  const [role, setRole] = useState(currentUser?.role || 'إدارة مالية شاملة');
-
-  const handleUpdateProfile = (e) => {
-    e.preventDefault();
-    if (!name.trim()) return;
-
-    const userData = {
-      ...(currentUser || {}),
-      name: name.trim(),
-      role: role.trim(),
-      avatar: name.trim().charAt(0).toUpperCase()
-    };
-
-    onSaveUser(userData);
-    onClose();
-  };
 
   const isLocalOnly = Boolean(currentUser?.isLocalOnly) || (currentUser?.email || '').toLowerCase().trim() === 'local@device.app';
   const isConnectedToCloud = !!cloudUser || (!isLocalOnly && Boolean(currentUser?.email));
@@ -156,10 +130,10 @@ export default function AuthModal({
 
             <div className="bg-white dark:bg-slate-900/80 p-2.5 rounded-xl border border-slate-200/60 dark:border-slate-700/60">
               <span className="block text-base font-black text-teal-600 dark:text-teal-400">
-                {activeProfConfig.enableClients ? studentsCount : walletsCount}
+                {studentsCount}
               </span>
               <span className="text-[10px] text-slate-500 dark:text-slate-400 font-medium">
-                {activeProfConfig.enableClients ? `${activeProfConfig.clientSingular} مسجل` : 'محفظة نشطة'}
+                مشترك / طالب مسجل
               </span>
             </div>
 
@@ -245,59 +219,6 @@ export default function AuthModal({
             <RefreshCw className={`w-4 h-4 text-emerald-600 shrink-0 ${isSyncing ? 'animate-spin' : ''}`} />
           </button>
         </div>
-
-        {/* Profile Domain & Currency Customization */}
-        {onChangeWorkProfile && (
-          <div className="p-4 rounded-2xl bg-slate-50 dark:bg-slate-800/60 border border-slate-200 dark:border-slate-700/80 space-y-3">
-            <div>
-              <label className="block text-xs font-bold text-slate-800 dark:text-slate-200 mb-1.5">
-                مجال العمل وتخصيص الواجهة:
-              </label>
-              <select
-                value={workProfile}
-                onChange={(e) => onChangeWorkProfile(e.target.value)}
-                className="w-full px-3 py-2 rounded-xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-700 text-xs font-bold text-slate-900 dark:text-white"
-              >
-                {Object.values(USER_PROFILES).map((p) => (
-                  <option key={p.id} value={p.id}>
-                    {p.label} — {p.shortDesc}
-                  </option>
-                ))}
-              </select>
-              {onApplyProfileTemplates && (
-                <button
-                  type="button"
-                  onClick={() => onApplyProfileTemplates(workProfile)}
-                  className="mt-2 text-[11px] font-bold text-emerald-700 dark:text-emerald-400 hover:underline"
-                >
-                  تحديث مصادر الدخل الافتراضية لتناسب وضع "{activeProfConfig.label}"
-                </button>
-              )}
-            </div>
-
-            {onChangeCurrency && currency && (
-              <div>
-                <label className="block text-xs font-bold text-slate-800 dark:text-slate-200 mb-1.5">
-                  العملة الافتراضية للحساب:
-                </label>
-                <select
-                  value={currency.code}
-                  onChange={(e) => {
-                    const found = CURRENCIES.find((c) => c.code === e.target.value);
-                    if (found) onChangeCurrency(found);
-                  }}
-                  className="w-full px-3 py-2 rounded-xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-700 text-xs font-bold text-slate-900 dark:text-white"
-                >
-                  {CURRENCIES.map((c) => (
-                    <option key={c.code} value={c.code}>
-                      {c.name} ({c.symbol})
-                    </option>
-                  ))}
-                </select>
-              </div>
-            )}
-          </div>
-        )}
 
         {/* Security & Sync Note */}
         <div className="p-3.5 rounded-xl bg-slate-50 dark:bg-slate-800/40 border border-slate-200/80 dark:border-slate-700/60 text-xs text-slate-600 dark:text-slate-300 flex items-start gap-2.5">

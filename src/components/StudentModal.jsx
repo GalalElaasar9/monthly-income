@@ -8,19 +8,17 @@ export default function StudentModal({
   onClose,
   onSaveStudent,
   editingStudent,
+  clientGroups = [],
   profileConfig,
   currency,
   showToast
 }) {
-  const clientSingular = profileConfig?.clientSingular || 'عميل';
-  const groupLabel = profileConfig?.groupLabel || 'التصنيف / الباقة';
-  const presets = profileConfig?.groupPresets || [
-    { label: 'باقة شهرية', defaultFee: 500 },
-    { label: 'مشروع / خدمة', defaultFee: 1500 }
-  ];
+  const clientSingular = profileConfig?.clientSingular || 'مشترك / طالب';
+  const groupLabel = profileConfig?.groupLabel || 'الفئة / الباقة / المرحلة';
+  const presets = Array.isArray(clientGroups) && clientGroups.length > 0 ? clientGroups : [];
 
   const [name, setName] = useState('');
-  const [grade, setGrade] = useState(presets[0]?.label || 'باقة شهرية');
+  const [grade, setGrade] = useState(presets[0]?.label || 'عام');
   const [monthlyFee, setMonthlyFee] = useState('');
   const [phone, setPhone] = useState('');
   const [notes, setNotes] = useState('');
@@ -34,27 +32,27 @@ export default function StudentModal({
       const initialGroup = editingStudent.grade || presets[0]?.label || 'عام';
       setGrade(initialGroup);
       const matched = presets.find((p) => p.label === initialGroup);
-      setMonthlyFee(editingStudent.monthlyFee ? String(editingStudent.monthlyFee) : String(matched?.defaultFee || 300));
+      setMonthlyFee(editingStudent.monthlyFee ? String(editingStudent.monthlyFee) : String(matched?.defaultFee || ''));
       setPhone(editingStudent.phone || '');
       setNotes(editingStudent.notes || '');
     } else {
       setName('');
-      const firstGroup = presets[0]?.label || 'عام';
+      const firstGroup = presets[0]?.label || '';
       setGrade(firstGroup);
-      setMonthlyFee(String(presets[0]?.defaultFee || 300));
+      setMonthlyFee(presets[0]?.defaultFee > 0 ? String(presets[0].defaultFee) : '');
       setPhone('');
       setNotes('');
     }
-  }, [editingStudent, isOpen, profileConfig?.id]);
+  }, [editingStudent, isOpen, presets]);
 
   const handleGradeSelect = (newGrade) => {
     setGrade(newGrade);
     const foundPreset = presets.find((p) => p.label === newGrade);
     const prevPreset = presets.find((p) => p.label === grade);
-    const newDefault = String(foundPreset?.defaultFee || 300);
-    const prevDefault = String(prevPreset?.defaultFee || 300);
-    if (!editingStudent || !monthlyFee || monthlyFee === prevDefault || presets.some((p) => String(p.defaultFee) === monthlyFee)) {
-      setMonthlyFee(newDefault);
+    const newDefault = foundPreset?.defaultFee > 0 ? String(foundPreset.defaultFee) : '';
+    const prevDefault = prevPreset?.defaultFee > 0 ? String(prevPreset.defaultFee) : '';
+    if (!editingStudent && (!monthlyFee || monthlyFee === prevDefault)) {
+      if (newDefault) setMonthlyFee(newDefault);
     }
   };
 
@@ -141,27 +139,31 @@ export default function StudentModal({
           <label className="block text-xs font-semibold text-slate-700 dark:text-slate-300 mb-1.5">
             {groupLabel} <span className="text-rose-500">*</span>
           </label>
-          <div className="flex flex-wrap gap-2 mb-2">
-            {presets.map((p) => (
-              <button
-                key={p.label}
-                type="button"
-                onClick={() => handleGradeSelect(p.label)}
-                className={`px-3 py-2 rounded-xl border text-xs font-bold transition flex items-center gap-1.5 ${
-                  grade === p.label
-                    ? 'bg-purple-50 dark:bg-purple-950/50 border-purple-500 text-purple-900 dark:text-purple-200 ring-2 ring-purple-500/20'
-                    : 'bg-slate-50 dark:bg-slate-800 border-slate-200 dark:border-slate-700 text-slate-700 dark:text-slate-300'
-                }`}
-              >
-                <span>{p.label}</span>
-                <span className="text-[10px] opacity-75">({p.defaultFee} {currency.symbol})</span>
-              </button>
-            ))}
-          </div>
+          {presets.length > 0 && (
+            <div className="flex flex-wrap gap-2 mb-2">
+              {presets.map((p) => (
+                <button
+                  key={p.label}
+                  type="button"
+                  onClick={() => handleGradeSelect(p.label)}
+                  className={`px-3 py-2 rounded-xl border text-xs font-bold transition flex items-center gap-1.5 ${
+                    grade === p.label
+                      ? 'bg-purple-50 dark:bg-purple-950/50 border-purple-500 text-purple-900 dark:text-purple-200 ring-2 ring-purple-500/20'
+                      : 'bg-slate-50 dark:bg-slate-800 border-slate-200 dark:border-slate-700 text-slate-700 dark:text-slate-300'
+                  }`}
+                >
+                  <span>{p.label}</span>
+                  {p.defaultFee > 0 && (
+                    <span className="text-[10px] opacity-75">({p.defaultFee} {currency.symbol})</span>
+                  )}
+                </button>
+              ))}
+            </div>
+          )}
           <input
             type="text"
             required
-            placeholder={`أو اكتب ${groupLabel} مخصص...`}
+            placeholder={`اكتب ${groupLabel} (مثل: أولى ثانوي، باقة VIP، عميل شهري)...`}
             value={grade}
             onChange={(e) => setGrade(e.target.value)}
             className="w-full px-3.5 py-2 rounded-xl bg-slate-50 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 text-xs text-slate-900 dark:text-white outline-none focus:ring-2 focus:ring-purple-500 transition"

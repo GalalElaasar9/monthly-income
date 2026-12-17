@@ -26,22 +26,9 @@ export default function JobsSummaryCards({
   onOpenStudentsModal,
   onOpenAddIncomeWithJob
 }) {
-  const clientsLabel = profileConfig?.clientsLabel || 'العملاء والمشتركين';
-  const clientSingular = profileConfig?.clientSingular || 'عميل';
-  const enableClients = Boolean(profileConfig?.enableClients);
-  const isTeacherProfile = profileConfig?.id === 'teacher';
-
-  // Hide irrelevant domain cards (students/centers) when profile does not match
-  const relevantJobs = jobs.filter((job) => {
-    const hasActivity = currentMonthIncomes.some((inc) => inc.jobId === job.id || (job.type === 'students' && inc.studentId));
-    if (job.type === 'students') {
-      return enableClients || students.length > 0 || hasActivity;
-    }
-    if (job.category === 'center' && !isTeacherProfile && !hasActivity) {
-      return false;
-    }
-    return true;
-  });
+  const clientsLabel = profileConfig?.clientsLabel || 'الطلاب والعملاء والاشتراكات';
+  const clientSingular = profileConfig?.clientSingular || 'مشترك';
+  const relevantJobs = jobs;
 
   // Compute total for each job in the selected month
   const jobStats = relevantJobs.map((job) => {
@@ -163,22 +150,20 @@ export default function JobsSummaryCards({
             </div>
           )}
 
-          {enableClients && (
-            <button
-              onClick={onOpenStudentsModal}
-              className="flex-1 sm:flex-initial flex items-center justify-center gap-1.5 px-3 py-2 sm:py-1.5 rounded-xl border border-purple-200 dark:border-purple-800/80 bg-purple-50 dark:bg-purple-950/40 text-purple-700 dark:text-purple-300 hover:bg-purple-100 text-xs font-bold transition active:scale-95"
-            >
-              <Users className="w-3.5 h-3.5 shrink-0" />
-              <span>{clientsLabel} ({students.length})</span>
-            </button>
-          )}
-          
+          <button
+            onClick={onOpenStudentsModal}
+            className="flex-1 sm:flex-initial flex items-center justify-center gap-1.5 px-3 py-2 sm:py-1.5 rounded-xl border border-purple-200 dark:border-purple-800/80 bg-purple-50 dark:bg-purple-950/40 text-purple-700 dark:text-purple-300 hover:bg-purple-100 text-xs font-bold transition active:scale-95"
+          >
+            <Users className="w-3.5 h-3.5 shrink-0" />
+            <span>{clientsLabel} ({students.length})</span>
+          </button>
+
           <button
             onClick={onOpenAddJob}
             className="flex-none sm:flex-initial flex items-center justify-center gap-1 px-3 py-2 sm:py-1.5 rounded-xl border border-slate-200 dark:border-slate-700 hover:bg-slate-100 dark:hover:bg-slate-800 text-xs font-medium text-slate-700 dark:text-slate-200 transition active:scale-95"
           >
             <Plus className="w-3.5 h-3.5" />
-            <span>{profileConfig?.id === 'business' ? 'إضافة قناة' : profileConfig?.id === 'teacher' ? 'إضافة جهة' : 'إضافة مصدر'}</span>
+            <span>إضافة مصدر</span>
           </button>
         </div>
       </div>
@@ -267,23 +252,6 @@ export default function JobsSummaryCards({
                         style={{ width: `${studentCompletionRate}%` }}
                       />
                     </div>
-
-                    {(isTeacherProfile && (job.grade1Total > 0 || job.grade2Total > 0)) && (
-                      <div className="grid grid-cols-2 gap-1.5 pt-2 border-t border-purple-100 dark:border-purple-900/50 text-[11px]">
-                        <div className="bg-purple-50/70 dark:bg-purple-950/40 p-1.5 rounded-lg text-center">
-                          <span className="text-slate-400 block text-[10px]">أولى ثانوي</span>
-                          <span className="font-bold text-purple-700 dark:text-purple-300">
-                            {job.grade1Total.toLocaleString('ar-EG')} {currency.symbol}
-                          </span>
-                        </div>
-                        <div className="bg-indigo-50/70 dark:bg-indigo-950/40 p-1.5 rounded-lg text-center">
-                          <span className="text-slate-400 block text-[10px]">تانية ثانوي</span>
-                          <span className="font-bold text-indigo-700 dark:text-indigo-300">
-                            {job.grade2Total.toLocaleString('ar-EG')} {currency.symbol}
-                          </span>
-                        </div>
-                      </div>
-                    )}
                   </div>
                 ) : (
                   <div className="mt-3 pt-3 border-t border-slate-100 dark:border-slate-800/80 flex items-center justify-between text-xs text-slate-500">

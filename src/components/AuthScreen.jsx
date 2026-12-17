@@ -26,7 +26,6 @@ import {
   updateProfile
 } from 'firebase/auth';
 import { auth, googleProvider } from '../firebase';
-import { USER_PROFILES, getProfileConfig } from '../constants';
 
 const mapFirebaseAuthError = (error, isRegister) => {
   const code = String(error?.code || '').toLowerCase();
@@ -100,9 +99,8 @@ export default function AuthScreen({
   showToast
 }) {
   const [isRegister, setIsRegister] = useState(false);
-  const [workProfile, setWorkProfile] = useState('personal');
   const [name, setName] = useState('');
-  const [role, setRole] = useState('إدارة مالية شخصية');
+  const [role, setRole] = useState('إدارة مالية شاملة');
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
   const [showPassword, setShowPassword] = useState(false);
@@ -187,8 +185,7 @@ export default function AuthScreen({
         const userData = {
           name: cleanName || resolvedEmail.split('@')[0],
           email: resolvedEmail,
-          role: role.trim() || getProfileConfig(workProfile).defaultRole,
-          workProfile,
+          role: role.trim() || 'إدارة مالية شاملة',
           avatar: (cleanName || resolvedEmail).charAt(0).toUpperCase(),
           uid: fbUser.uid,
           isCloud: true,
@@ -421,33 +418,8 @@ export default function AuthScreen({
               </div>
 
               <div>
-                <label className="block text-xs font-semibold text-slate-300 mb-1.5">
-                  مجال العمل / نوع الاستخدام
-                </label>
-                <div className="grid grid-cols-2 gap-1.5 mb-2">
-                  {Object.values(USER_PROFILES).map((prof) => (
-                    <button
-                      key={prof.id}
-                      type="button"
-                      onClick={() => {
-                        setWorkProfile(prof.id);
-                        setRole(prof.defaultRole);
-                      }}
-                      className={`p-2 rounded-xl border text-right text-[11px] font-bold transition ${
-                        workProfile === prof.id
-                          ? 'bg-emerald-500/20 border-emerald-500 text-emerald-300'
-                          : 'bg-slate-800/60 border-slate-700 text-slate-300 hover:bg-slate-800'
-                      }`}
-                    >
-                      {prof.label}
-                    </button>
-                  ))}
-                </div>
-              </div>
-
-              <div>
                 <label className="block text-xs font-semibold text-slate-300 mb-1">
-                  المسمى الوظيفي / التخصص
+                  المسمى الوظيفي / التخصص (اختياري)
                 </label>
                 <input
                   type="text"

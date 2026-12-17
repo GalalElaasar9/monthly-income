@@ -309,7 +309,46 @@ export const USER_PROFILES = {
   }
 };
 
+export const UNIVERSAL_PROFILE_CONFIG = {
+  id: 'universal',
+  label: 'منصة رصيدي الشاملة',
+  dashboardBadge: 'إدارة مالية شاملة',
+  heroSubtitle: 'إدارة الراتب، المشاريع، المبيعات، الاشتراكات، المصروفات والأهداف في مكان واحد',
+  sourcesTitle: 'مصادر الدخل والإيرادات',
+  sourcesSubtitle: 'سجل مصادر دخلك أو أعمالك أو مبيعاتك واشتراكاتك بحرية',
+  shortDesc: 'يناسب الموظفين، أصحاب المشاريع، الفريلانسرز، المعلمين، والأفراد',
+  defaultRole: 'إدارة مالية شاملة',
+  enableClients: true,
+  clientsLabel: 'الطلاب والعملاء والاشتراكات',
+  clientSingular: 'مشترك / طالب',
+  groupLabel: 'الفئة / الباقة / المرحلة',
+  kpi: {
+    netTitle: 'صافي الرصيد المتبقي',
+    netSub: 'الدخل المحصل ناقص إجمالي المبالغ المسحوبة والمصروفات',
+    expensesTitle: 'إجمالي المسحوبات والمصروفات',
+    expensesSub: 'المصروفات الشخصية أو التشغيلية المسجلة هذا الشهر',
+    expenseBtn: 'سحب / مصروف',
+    receivedTitle: 'الدخل المحصل',
+    pendingTitle: 'مستحقات معلقة',
+    totalTitle: 'المجموع الكلي',
+    goalTitle: 'الهدف الشهري',
+    tableTitle: 'سجل الدخل والإيرادات',
+    jobModalSubtitle: 'أضف أي مصدر دخل (وظيفة، مشروع، متجر، سنتر، استثمار...)',
+    jobTitlePlaceholder: 'مثال: الراتب الأساسي، مبيعات المتجر، سنتر الأمل، مشروع فريلانس...',
+    jobDescPlaceholder: 'وصف مختصر لمصدر الدخل',
+    searchPlaceholder: 'ابحث باسم البند، العميل/الطالب، مصدر الدخل، أو الملاحظات...'
+  },
+  groupPresets: [],
+  defaultJobs: [
+    { id: 'job-company', title: 'الدخل / العمل الأساسي', category: 'salary', type: 'fixed', defaultAmount: 0, color: '#10b981', icon: 'Building2', description: 'الراتب الشهري أو الدخل الرئيسي الثابت' },
+    { id: 'job-private', title: 'المشاريع والمبيعات الخاصة', category: 'private', type: 'variable', defaultAmount: 0, color: '#f59e0b', icon: 'Briefcase', description: 'مبيعات، عمل حر، أو مشاريع وأعمال إضافية' },
+    { id: 'job-online', title: 'الاشتراكات والعملاء / الطلاب', category: 'students', type: 'students', defaultAmount: 0, color: '#8b5cf6', icon: 'Users', description: 'تحصيل اشتراكات العملاء أو المشتركين أو الطلاب' },
+    { id: 'job-invest', title: 'استثمارات ومصادر أخرى', category: 'investments', type: 'variable', defaultAmount: 0, color: '#06b6d4', icon: 'TrendingUp', description: 'أرباح، عوائد، ومصادر دخل متنوعة' }
+  ]
+};
+
 export const getProfileConfig = (profileId) => {
+  if (profileId === 'universal') return UNIVERSAL_PROFILE_CONFIG;
   return USER_PROFILES[profileId] || USER_PROFILES.personal;
 };
 

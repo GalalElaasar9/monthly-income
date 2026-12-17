@@ -213,21 +213,11 @@ export default function Navbar({
 
           {/* Workspace Header Bar (Aligned cleanly with Main Content on lg+) */}
           <div className="flex items-center justify-end lg:justify-between flex-1 min-w-0 lg:px-8 xl:px-10 gap-3">
-            {/* Active Page & Profile Breadcrumb (Desktop lg+) */}
+            {/* Active Page Breadcrumb (Desktop lg+) */}
             <div className="hidden lg:flex items-center gap-2.5 min-w-0">
               <span className="text-sm font-black text-slate-900 dark:text-white truncate">
                 {currentTabTitle}
               </span>
-              {profileConfig?.dashboardBadge && (
-                <button
-                  type="button"
-                  onClick={onOpenAuthModal}
-                  className="text-[11px] font-bold px-2.5 py-0.5 rounded-full bg-emerald-50 dark:bg-emerald-950/60 text-emerald-700 dark:text-emerald-300 border border-emerald-200/80 dark:border-emerald-800/60 hover:bg-emerald-100 dark:hover:bg-emerald-900/50 transition shrink-0"
-                  title="اضغط لتغيير مجال العمل"
-                >
-                  {profileConfig.dashboardBadge}
-                </button>
-              )}
             </div>
 
           {/* Desktop & Tablet Actions (Hidden on Mobile < sm) */}
