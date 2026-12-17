@@ -17,7 +17,7 @@ export default function ExportModal({
   debts = [],
   recurringBills = [],
   workProfile = 'personal',
-  monthlyGoal = 35000,
+  monthlyGoal = 0,
   onImportData,
   onResetToSample,
   currency,

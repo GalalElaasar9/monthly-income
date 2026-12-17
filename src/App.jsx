@@ -89,7 +89,7 @@ const archiveAndClearLegacyGlobalDataKeys = (ownerEmail = '') => {
           students: legacyStudents,
           withdrawals: legacyWithdrawals,
           jobs: safeParseArray(legacyJobsRaw, DEFAULT_JOBS),
-          monthlyGoal: legacyGoalRaw !== null && !isNaN(parseFloat(legacyGoalRaw)) ? parseFloat(legacyGoalRaw) : 35000
+          monthlyGoal: legacyGoalRaw !== null && !isNaN(parseFloat(legacyGoalRaw)) ? parseFloat(legacyGoalRaw) : 0
         })
       );
     }
@@ -128,7 +128,7 @@ const loadScopedUserData = (userId) => {
       recurringBills: [],
       workProfile: 'personal',
       currencyCode: DEFAULT_CURRENCY.code,
-      monthlyGoal: 35000,
+      monthlyGoal: 0,
       deletedIds: new Set(),
       dirtyIds: new Set(),
       migratedFromLegacy: false
@@ -150,7 +150,7 @@ const loadScopedUserData = (userId) => {
         const legacyWithdrawals = safeParseArray(localStorage.getItem('monthly_income_withdrawals'), []);
         const legacyJobs = safeParseArray(localStorage.getItem('monthly_income_jobs'), defaultPersonalJobs);
         const legacyGoalRaw = localStorage.getItem('monthly_income_goal');
-        const legacyGoal = legacyGoalRaw !== null && !isNaN(parseFloat(legacyGoalRaw)) ? parseFloat(legacyGoalRaw) : 35000;
+        const legacyGoal = legacyGoalRaw !== null && !isNaN(parseFloat(legacyGoalRaw)) ? parseFloat(legacyGoalRaw) : 0;
 
         localStorage.setItem(getScopedKey(userId, 'incomes'), JSON.stringify(legacyIncomes));
         localStorage.setItem(getScopedKey(userId, 'students'), JSON.stringify(legacyStudents));
@@ -186,7 +186,7 @@ const loadScopedUserData = (userId) => {
   const recurringBills = safeParseArray(localStorage.getItem(getScopedKey(userId, 'recurringBills')), []);
   const currencyCode = localStorage.getItem(getScopedKey(userId, 'currencyCode')) || DEFAULT_CURRENCY.code;
   const savedGoalRaw = localStorage.getItem(getScopedKey(userId, 'goal'));
-  const monthlyGoal = savedGoalRaw !== null && !isNaN(parseFloat(savedGoalRaw)) ? parseFloat(savedGoalRaw) : 35000;
+  const monthlyGoal = savedGoalRaw !== null && !isNaN(parseFloat(savedGoalRaw)) ? parseFloat(savedGoalRaw) : 0;
   const deletedArr = safeParseArray(localStorage.getItem(getScopedKey(userId, 'deletedIds')), []);
   const dirtyArr = safeParseArray(localStorage.getItem(getScopedKey(userId, 'dirtyIds')), []);
 
@@ -720,14 +720,14 @@ export default function App() {
       incomesRef.current = [];
       studentsRef.current = [];
       withdrawalsRef.current = [];
-      jobsRef.current = DEFAULT_JOBS;
+      jobsRef.current = getProfileConfig('personal').defaultJobs;
       walletsRef.current = DEFAULT_WALLETS;
       transfersRef.current = [];
       budgetsRef.current = [];
       savingsGoalsRef.current = [];
       debtsRef.current = [];
       recurringBillsRef.current = [];
-      monthlyGoalRef.current = 35000;
+      monthlyGoalRef.current = 0;
       deletedIdsRef.current = new Set();
       dirtyIdsRef.current = new Set();
       lastSyncedSignatureRef.current = '';
@@ -735,14 +735,14 @@ export default function App() {
       setIncomes([]);
       setStudents([]);
       setWithdrawals([]);
-      setJobs(DEFAULT_JOBS);
+      setJobs(getProfileConfig('personal').defaultJobs);
       setWallets(DEFAULT_WALLETS);
       setTransfers([]);
       setBudgets([]);
       setSavingsGoals([]);
       setDebts([]);
       setRecurringBills([]);
-      setMonthlyGoal(35000);
+      setMonthlyGoal(0);
       setIsSyncing(false);
       setIsInitialCloudLoaded(false);
       return;
@@ -1988,13 +1988,13 @@ export default function App() {
         incomesRef.current = [];
         studentsRef.current = [];
         withdrawalsRef.current = [];
-        jobsRef.current = DEFAULT_JOBS;
+        jobsRef.current = getProfileConfig('personal').defaultJobs;
         walletsRef.current = DEFAULT_WALLETS;
         transfersRef.current = [];
         budgetsRef.current = [];
         savingsGoalsRef.current = [];
         debtsRef.current = [];
-        monthlyGoalRef.current = 35000;
+        monthlyGoalRef.current = 0;
         deletedIdsRef.current = new Set();
         dirtyIdsRef.current = new Set();
         lastSyncedSignatureRef.current = '';
@@ -2002,7 +2002,7 @@ export default function App() {
         setIncomes([]);
         setStudents([]);
         setWithdrawals([]);
-        setJobs(DEFAULT_JOBS);
+        setJobs(getProfileConfig('personal').defaultJobs);
         setWallets(DEFAULT_WALLETS);
         setTransfers([]);
         setBudgets([]);
@@ -2010,7 +2010,7 @@ export default function App() {
         setDebts([]);
         setRecurringBills([]);
         recurringBillsRef.current = [];
-        setMonthlyGoal(35000);
+        setMonthlyGoal(0);
         setCloudUser(null);
         setCurrentUser(null);
         try {
@@ -2691,6 +2691,7 @@ export default function App() {
           savingsGoalsRef.current = [];
           debtsRef.current = [];
           recurringBillsRef.current = [];
+          monthlyGoalRef.current = 0;
           setIncomes([]);
           setStudents([]);
           setWithdrawals([]);
@@ -2699,6 +2700,7 @@ export default function App() {
           setSavingsGoals([]);
           setDebts([]);
           setRecurringBills([]);
+          setMonthlyGoal(0);
           saveScopedKey(userId, 'incomes', []);
           saveScopedKey(userId, 'students', []);
           saveScopedKey(userId, 'withdrawals', []);
@@ -2707,7 +2709,8 @@ export default function App() {
           saveScopedKey(userId, 'savingsGoals', []);
           saveScopedKey(userId, 'debts', []);
           saveScopedKey(userId, 'recurringBills', []);
-          syncToAllBackends({ incomes: [], students: [], withdrawals: [], transfers: [], budgets: [], savingsGoals: [], debts: [], recurringBills: [] });
+          saveScopedKey(userId, 'goal', '0');
+          syncToAllBackends({ incomes: [], students: [], withdrawals: [], transfers: [], budgets: [], savingsGoals: [], debts: [], recurringBills: [], monthlyGoal: 0 });
           showToast('تم مسح وتصفير كافة البيانات بنجاح', 'info');
         }}
         currency={currency}

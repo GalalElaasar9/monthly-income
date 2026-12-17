@@ -24,7 +24,7 @@ export default function ToolsPage({
   const [activeTool, setActiveTool] = useState('split'); // split | zakat | loan | fx
 
   // 1. 50/30/20 Income Split State
-  const [splitIncome, setSplitIncome] = useState(() => (receivedTotal > 0 ? String(receivedTotal) : '15000'));
+  const [splitIncome, setSplitIncome] = useState(() => (receivedTotal > 0 ? String(receivedTotal) : ''));
   const [needsPct, setNeedsPct] = useState(50);
   const [wantsPct, setWantsPct] = useState(30);
   const savingsPct = Math.max(0, 100 - needsPct - wantsPct);
@@ -59,9 +59,9 @@ export default function ToolsPage({
   );
 
   // 3. Loan / Installment Calculator State
-  const [loanPrice, setLoanPrice] = useState('30000');
-  const [loanDown, setLoanDown] = useState('5000');
-  const [loanRate, setLoanRate] = useState('18');
+  const [loanPrice, setLoanPrice] = useState('');
+  const [loanDown, setLoanDown] = useState('');
+  const [loanRate, setLoanRate] = useState('');
   const [loanMonths, setLoanMonths] = useState('12');
 
   const loanCalc = useMemo(
@@ -152,6 +152,7 @@ export default function ToolsPage({
               </label>
               <input
                 type="number"
+                placeholder="مثال: 15000"
                 value={splitIncome}
                 onChange={(e) => setSplitIncome(e.target.value)}
                 className="w-full px-4 py-2.5 rounded-xl bg-slate-50 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 text-sm font-black text-slate-900 dark:text-white"
@@ -291,15 +292,15 @@ export default function ToolsPage({
           <div className="grid grid-cols-2 lg:grid-cols-4 gap-3.5">
             <div>
               <label className="block text-xs font-semibold text-slate-600 dark:text-slate-300 mb-1">إجمالي السعر / التمويل</label>
-              <input type="number" value={loanPrice} onChange={(e) => setLoanPrice(e.target.value)} className="w-full px-3.5 py-2.5 rounded-xl bg-slate-50 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 text-xs font-bold text-slate-900 dark:text-white" />
+              <input type="number" placeholder="مثال: 30000" value={loanPrice} onChange={(e) => setLoanPrice(e.target.value)} className="w-full px-3.5 py-2.5 rounded-xl bg-slate-50 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 text-xs font-bold text-slate-900 dark:text-white" />
             </div>
             <div>
               <label className="block text-xs font-semibold text-slate-600 dark:text-slate-300 mb-1">المقدم المدفوع</label>
-              <input type="number" value={loanDown} onChange={(e) => setLoanDown(e.target.value)} className="w-full px-3.5 py-2.5 rounded-xl bg-slate-50 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 text-xs font-bold text-slate-900 dark:text-white" />
+              <input type="number" placeholder="0" value={loanDown} onChange={(e) => setLoanDown(e.target.value)} className="w-full px-3.5 py-2.5 rounded-xl bg-slate-50 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 text-xs font-bold text-slate-900 dark:text-white" />
             </div>
             <div>
               <label className="block text-xs font-semibold text-slate-600 dark:text-slate-300 mb-1">الفائدة السنوية (%)</label>
-              <input type="number" step="0.1" value={loanRate} onChange={(e) => setLoanRate(e.target.value)} className="w-full px-3.5 py-2.5 rounded-xl bg-slate-50 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 text-xs font-bold text-slate-900 dark:text-white" />
+              <input type="number" step="0.1" placeholder="0" value={loanRate} onChange={(e) => setLoanRate(e.target.value)} className="w-full px-3.5 py-2.5 rounded-xl bg-slate-50 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 text-xs font-bold text-slate-900 dark:text-white" />
             </div>
             <div>
               <label className="block text-xs font-semibold text-slate-600 dark:text-slate-300 mb-1">عدد الشهور</label>

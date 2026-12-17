@@ -32,6 +32,7 @@ export default function Navbar({
   cloudUser,
   isSyncing = false,
   activeTab = 'incomes',
+  profileConfig,
   onOpenCloudSync,
   onOpenAuthModal,
   onOpenAddModal,
@@ -41,6 +42,17 @@ export default function Navbar({
   isMobileSidebarOpen = false,
   onToggleMobileSidebar
 }) {
+  const TAB_TITLES = {
+    incomes: 'لوحة التحكم والدخل',
+    withdrawals: 'المسحوبات والميزانية',
+    wallets: 'المحافظ والأهداف',
+    debts: 'الديون والأقساط',
+    recurring: 'الفواتير الدورية',
+    clients: profileConfig?.clientsLabel || 'العملاء والاشتراكات',
+    tools: 'الخدمات والحاسبات',
+    analytics: 'التقارير السنوية و PDF'
+  };
+  const currentTabTitle = TAB_TITLES[activeTab] || 'لوحة التحكم';
   const [yearStr, monthStr] = selectedMonth.split('-');
   const year = parseInt(yearStr, 10);
   const monthIndex = parseInt(monthStr, 10) - 1; // 0-based
@@ -180,27 +192,46 @@ export default function Navbar({
   );
 
   return (
-    <header className="sticky top-0 z-30 bg-white/95 dark:bg-slate-900/95 backdrop-blur-md border-b border-slate-200/80 dark:border-slate-800 transition-colors duration-300">
-      <div className="max-w-[1550px] w-full mx-auto px-3 sm:px-6 lg:px-8 relative">
-        <div className="flex items-center justify-between h-16 sm:h-20 gap-2 sm:gap-3">
+    <header className="sticky top-0 z-30 bg-white/95 dark:bg-slate-900/95 backdrop-blur-xl border-b border-slate-200/80 dark:border-slate-800/80 transition-colors duration-300">
+      <div className="max-w-[1680px] w-full mx-auto px-3 sm:px-6 lg:px-0 relative">
+        <div className="flex items-center justify-between h-16 sm:h-[72px] gap-2 sm:gap-3">
           
-          {/* Logo (Side - Start in RTL) */}
-          <div className="flex items-center gap-2 sm:gap-3 shrink-0">
-            <div className="w-9 h-9 sm:w-11 sm:h-11 rounded-2xl bg-gradient-to-tr from-emerald-600 via-emerald-500 to-teal-400 flex items-center justify-center text-white shadow-md shadow-emerald-500/20">
-              <Wallet className="w-5 h-5 sm:w-6 sm:h-6" />
+          {/* Brand Column (Matches Desktop Sidebar Width on lg+ for unified app shell) */}
+          <div className="flex items-center gap-2.5 sm:gap-3 shrink-0 lg:w-64 xl:w-72 lg:px-5 lg:h-full lg:border-l lg:border-slate-200/80 dark:lg:border-slate-800/80">
+            <div className="w-9 h-9 sm:w-10 sm:h-10 rounded-xl bg-gradient-to-tr from-emerald-600 via-emerald-500 to-teal-400 flex items-center justify-center text-white shadow-md shadow-emerald-500/20 shrink-0">
+              <Wallet className="w-5 h-5" />
             </div>
-            <div>
-              <h1 className="text-base sm:text-xl font-black tracking-tight text-slate-900 dark:text-white leading-tight">
+            <div className="min-w-0">
+              <h1 className="text-base sm:text-lg font-black tracking-tight text-slate-900 dark:text-white leading-tight">
                 رصيدي
               </h1>
-              <span className="hidden sm:block text-[10px] font-medium text-slate-400">
+              <span className="hidden sm:block text-[10px] font-medium text-slate-400 truncate">
                 منصة الإدارة المالية الذكية
               </span>
             </div>
           </div>
 
+          {/* Workspace Header Bar (Aligned cleanly with Main Content on lg+) */}
+          <div className="flex items-center justify-end lg:justify-between flex-1 min-w-0 lg:px-8 xl:px-10 gap-3">
+            {/* Active Page & Profile Breadcrumb (Desktop lg+) */}
+            <div className="hidden lg:flex items-center gap-2.5 min-w-0">
+              <span className="text-sm font-black text-slate-900 dark:text-white truncate">
+                {currentTabTitle}
+              </span>
+              {profileConfig?.dashboardBadge && (
+                <button
+                  type="button"
+                  onClick={onOpenAuthModal}
+                  className="text-[11px] font-bold px-2.5 py-0.5 rounded-full bg-emerald-50 dark:bg-emerald-950/60 text-emerald-700 dark:text-emerald-300 border border-emerald-200/80 dark:border-emerald-800/60 hover:bg-emerald-100 dark:hover:bg-emerald-900/50 transition shrink-0"
+                  title="اضغط لتغيير مجال العمل"
+                >
+                  {profileConfig.dashboardBadge}
+                </button>
+              )}
+            </div>
+
           {/* Desktop & Tablet Actions (Hidden on Mobile < sm) */}
-          <div className="hidden sm:flex items-center gap-1.5 md:gap-2.5 shrink-0">
+          <div className="hidden sm:flex items-center gap-1.5 md:gap-2 shrink-0">
             
             {/* Primary Action Button: Context-aware */}
             {activeTab !== 'withdrawals' && (
@@ -355,10 +386,7 @@ export default function Navbar({
             <button
               ref={mobileMonthButtonRef}
               type="button"
-              onClick={() => {
-                setIsMobileMenuOpen(false);
-                setIsPickerOpen((prev) => !prev);
-              }}
+              onClick={() => setIsPickerOpen((prev) => !prev)}
               className={`flex items-center gap-1 px-2 py-1.5 rounded-xl border text-[11px] font-bold transition-all active:scale-95 ${
                 isPickerOpen
                   ? 'bg-emerald-50 dark:bg-emerald-950/60 border-emerald-500 text-emerald-700 dark:text-emerald-300'
@@ -403,6 +431,7 @@ export default function Navbar({
               )}
             </button>
 
+          </div>
           </div>
 
         </div>

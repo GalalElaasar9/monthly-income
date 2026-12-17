@@ -14,7 +14,7 @@ export const DEFAULT_JOBS = [
     title: 'وظيفة الشركة',
     category: 'salary',
     type: 'fixed',
-    defaultAmount: 15000,
+    defaultAmount: 0,
     color: '#10b981',
     icon: 'Building2',
     description: 'الراتب الأساسي الثابت من الشركة'
