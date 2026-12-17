@@ -31,6 +31,7 @@ export default function ClientsPage({
   onEditStudent,
   onDeleteStudent,
   onRecordStudentPayment,
+  onUpdateStudentPayment,
   onAddClientGroup,
   onUpdateClientGroup,
   onDeleteClientGroup,
@@ -49,6 +50,8 @@ export default function ClientsPage({
   const [newGroupFee, setNewGroupFee] = useState('');
   const [editingGroupLabel, setEditingGroupLabel] = useState(null);
   const [editGroupFeeDraft, setEditGroupFeeDraft] = useState('');
+  const [payingAmountTargetId, setPayingAmountTargetId] = useState(null);
+  const [payingAmountDraft, setPayingAmountDraft] = useState('');
 
   const isMonthEndingSoon = useMemo(() => {
     try {
@@ -128,9 +131,9 @@ export default function ClientsPage({
       entry.items.push(s);
       if (s.isPaid) {
         entry.paid += 1;
-        entry.collected += s.paymentRecord?.amount || s.monthlyFee;
+        entry.collected += parseFloat(s.paymentRecord?.amount ?? s.monthlyFee) || 0;
       } else {
-        entry.remaining += s.monthlyFee;
+        entry.remaining += parseFloat(s.monthlyFee) || 0;
       }
     });
 
@@ -199,10 +202,10 @@ export default function ClientsPage({
 
   const collectedTotal = clientsWithStatus
     .filter((s) => s.isPaid)
-    .reduce((sum, s) => sum + (s.paymentRecord?.amount || s.monthlyFee), 0);
+    .reduce((sum, s) => sum + (parseFloat(s.paymentRecord?.amount ?? s.monthlyFee) || 0), 0);
   const remainingTotal = clientsWithStatus
     .filter((s) => !s.isPaid)
-    .reduce((sum, s) => sum + s.monthlyFee, 0);
+    .reduce((sum, s) => sum + (parseFloat(s.monthlyFee) || 0), 0);
   const totalExpected = collectedTotal + remainingTotal;
   const collectionRate = totalExpected > 0 ? Math.round((collectedTotal / totalExpected) * 100) : 0;
 
@@ -219,10 +222,30 @@ export default function ClientsPage({
     });
   };
 
-  const handleRecordClick = (client) => {
-    const didRecord = onRecordStudentPayment(client);
+  const handleRecordClick = (client, customAmount = null) => {
+    const amt = customAmount !== null ? Number(customAmount) : Number(client.monthlyFee) || 0;
+    const didRecord = onRecordStudentPayment(client, amt);
     if (didRecord !== false) {
-      showToast(`تم تسجيل سداد "${client.name}" بمبلغ ${client.monthlyFee} ${currency.symbol}`, 'success');
+      showToast(`تم تسجيل سداد "${client.name}" بمبلغ ${amt.toLocaleString('ar-EG')} ${currency.symbol}`, 'success');
+      setPayingAmountTargetId(null);
+      setPayingAmountDraft('');
+    }
+  };
+
+  const handleSavePaymentEdit = (client) => {
+    const parsed = parseFloat(payingAmountDraft);
+    if (!(parsed > 0)) {
+      showToast('يرجى إدخال مبلغ صحيح أكبر من صفر', 'error');
+      return;
+    }
+    if (client.isPaid) {
+      const ok = onUpdateStudentPayment?.(client, parsed);
+      if (ok !== false) {
+        setPayingAmountTargetId(null);
+        setPayingAmountDraft('');
+      }
+    } else {
+      handleRecordClick(client, parsed);
     }
   };
 
@@ -677,41 +700,127 @@ export default function ClientsPage({
                     </div>
                   )}
 
-                  <div className="pt-2.5 border-t border-slate-200/70 dark:border-slate-700/70 flex items-center justify-between gap-2">
-                    <div className="font-black text-base text-slate-900 dark:text-white sensitive-amount tabular-nums">
-                      {std.monthlyFee.toLocaleString('ar-EG')} <span className="text-xs font-bold text-slate-400">{currency.symbol}</span>
-                    </div>
+                  {(() => {
+                    const paidAmount = std.isPaid
+                      ? parseFloat(std.paymentRecord?.amount ?? std.monthlyFee) || 0
+                      : parseFloat(std.monthlyFee) || 0;
+                    const baseFee = parseFloat(std.monthlyFee) || 0;
+                    const isEditingThisAmount = payingAmountTargetId === std.id;
 
-                    <div className="flex items-center gap-1.5 shrink-0">
-                      {waUrl && (
-                        <a
-                          href={waUrl}
-                          target="_blank"
-                          rel="noopener noreferrer"
-                          className="p-1.5 rounded-xl bg-emerald-50 dark:bg-emerald-950/60 text-emerald-700 dark:text-emerald-300 border border-emerald-200 dark:border-emerald-800 hover:bg-emerald-100 transition"
-                          title="إرسال تذكير دفع عبر واتساب"
-                        >
-                          <MessageCircle className="w-4 h-4" />
-                        </a>
-                      )}
+                    return (
+                      <div className="pt-2.5 border-t border-slate-200/70 dark:border-slate-700/70 space-y-2">
+                        <div className="flex items-center justify-between gap-2">
+                          <div className="min-w-0">
+                            <div className="font-black text-base text-slate-900 dark:text-white sensitive-amount tabular-nums">
+                              {paidAmount.toLocaleString('ar-EG')} <span className="text-xs font-bold text-slate-400">{currency.symbol}</span>
+                            </div>
+                            {std.isPaid && paidAmount !== baseFee && (
+                              <div className="text-[10px] font-semibold text-amber-600 dark:text-amber-400">
+                                المقرر: {baseFee.toLocaleString('ar-EG')} {currency.symbol}
+                              </div>
+                            )}
+                          </div>
 
-                      {std.isPaid ? (
-                        <span className={DS.badges.success}>
-                          <CheckCircle2 className="w-3.5 h-3.5" />
-                          <span>سدد</span>
-                        </span>
-                      ) : (
-                        <button
-                          type="button"
-                          onClick={() => handleRecordClick(std)}
-                          className={`${DS.buttons.accent} px-3 py-1.5 text-[11px]`}
-                        >
-                          <Plus className="w-3.5 h-3.5" />
-                          <span>تسجيل سداد</span>
-                        </button>
-                      )}
-                    </div>
-                  </div>
+                          <div className="flex items-center gap-1.5 shrink-0">
+                            {waUrl && (
+                              <a
+                                href={waUrl}
+                                target="_blank"
+                                rel="noopener noreferrer"
+                                className="p-1.5 rounded-xl bg-emerald-50 dark:bg-emerald-950/60 text-emerald-700 dark:text-emerald-300 border border-emerald-200 dark:border-emerald-800 hover:bg-emerald-100 transition"
+                                title="إرسال تذكير دفع عبر واتساب"
+                              >
+                                <MessageCircle className="w-4 h-4" />
+                              </a>
+                            )}
+
+                            {std.isPaid ? (
+                              <button
+                                type="button"
+                                onClick={() => {
+                                  if (isEditingThisAmount) {
+                                    setPayingAmountTargetId(null);
+                                  } else {
+                                    setPayingAmountTargetId(std.id);
+                                    setPayingAmountDraft(String(paidAmount));
+                                  }
+                                }}
+                                className={`${DS.badges.success} hover:ring-2 hover:ring-emerald-500/30 transition cursor-pointer`}
+                                title="اضغط لتعديل المبلغ المدفوع لهذا الشهر"
+                              >
+                                <CheckCircle2 className="w-3.5 h-3.5" />
+                                <span>سدد</span>
+                                <Edit2 className="w-2.5 h-2.5 mr-0.5 opacity-80" />
+                              </button>
+                            ) : (
+                              <>
+                                <button
+                                  type="button"
+                                  onClick={() => {
+                                    if (isEditingThisAmount) {
+                                      setPayingAmountTargetId(null);
+                                    } else {
+                                      setPayingAmountTargetId(std.id);
+                                      setPayingAmountDraft(String(baseFee));
+                                    }
+                                  }}
+                                  className="p-1.5 rounded-xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-900 text-slate-500 hover:text-purple-600 transition"
+                                  title="تسجيل سداد بمبلغ مختلف عن المقرر"
+                                >
+                                  <Edit2 className="w-3.5 h-3.5" />
+                                </button>
+                                <button
+                                  type="button"
+                                  onClick={() => handleRecordClick(std)}
+                                  className={`${DS.buttons.accent} px-3 py-1.5 text-[11px]`}
+                                >
+                                  <Plus className="w-3.5 h-3.5" />
+                                  <span>تسجيل سداد</span>
+                                </button>
+                              </>
+                            )}
+                          </div>
+                        </div>
+
+                        {isEditingThisAmount && (
+                          <div className="p-2 rounded-xl bg-white dark:bg-slate-900 border border-purple-200 dark:border-purple-800/60 flex items-center gap-1.5">
+                            <input
+                              type="number"
+                              min="1"
+                              step="any"
+                              placeholder="المبلغ المدفوع"
+                              value={payingAmountDraft}
+                              onChange={(e) => setPayingAmountDraft(e.target.value)}
+                              onKeyDown={(e) => {
+                                if (e.key === 'Enter') {
+                                  e.preventDefault();
+                                  handleSavePaymentEdit(std);
+                                } else if (e.key === 'Escape') {
+                                  setPayingAmountTargetId(null);
+                                }
+                              }}
+                              className="flex-1 min-w-0 px-2.5 py-1.5 rounded-lg bg-slate-50 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 text-xs font-bold text-slate-900 dark:text-white outline-none focus:ring-2 focus:ring-purple-500"
+                              autoFocus
+                            />
+                            <button
+                              type="button"
+                              onClick={() => handleSavePaymentEdit(std)}
+                              className="px-3 py-1.5 rounded-lg bg-purple-600 hover:bg-purple-500 text-white text-[11px] font-bold transition shrink-0"
+                            >
+                              {std.isPaid ? 'تحديث المبلغ' : 'تأكيد السداد'}
+                            </button>
+                            <button
+                              type="button"
+                              onClick={() => setPayingAmountTargetId(null)}
+                              className="px-2 py-1.5 text-[11px] text-slate-400 hover:text-slate-600 shrink-0"
+                            >
+                              إلغاء
+                            </button>
+                          </div>
+                        )}
+                      </div>
+                    );
+                  })()}
                 </div>
               );
             })}

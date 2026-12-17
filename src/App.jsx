@@ -1526,6 +1526,40 @@ export default function App() {
     const patch = { students: updated };
     const touchedIds = [safeStudent.id];
     const cleanGrade = (safeStudent.grade || '').trim();
+
+    // Sync any recorded payment for this student in the selected month so edited fee reflects immediately in calculations
+    if (index >= 0) {
+      const normSelected = normalizeDateString(selectedMonth);
+      let updatedIncomes = incomesRef.current;
+      let incomesChanged = false;
+      updatedIncomes = updatedIncomes.map((inc) => {
+        if (
+          inc.studentId === safeStudent.id &&
+          inc.status === 'received' &&
+          normalizeDateString(inc.date).startsWith(normSelected)
+        ) {
+          incomesChanged = true;
+          dirtyIdsRef.current.add(inc.id);
+          touchedIds.push(inc.id);
+          return {
+            ...inc,
+            amount: Number(safeStudent.monthlyFee) || 0,
+            studentName: safeStudent.name,
+            client: safeStudent.name,
+            title: `اشتراك شهر ${currentMonthName} - ${safeStudent.name}`,
+            notes: `${profileConfig.groupLabel}: ${cleanGrade || 'عام'}`
+          };
+        }
+        return inc;
+      });
+      if (incomesChanged) {
+        incomesRef.current = updatedIncomes;
+        setIncomes(updatedIncomes);
+        saveScopedKey(userId, 'incomes', updatedIncomes);
+        patch.incomes = updatedIncomes;
+      }
+    }
+
     if (
       cleanGrade &&
       cleanGrade !== 'عام' &&
@@ -1669,8 +1703,8 @@ export default function App() {
     showToast(`تم حذف ${profileConfig.clientSingular} بنجاح`, 'info');
   };
 
-  // Fast One-Click Client/Student Payment Recording (Idempotent: prevents double-tap duplicates)
-  const handleRecordStudentPayment = (student) => {
+  // Fast One-Click Client/Student Payment Recording (supports optional custom amount)
+  const handleRecordStudentPayment = (student, customAmount = null) => {
     const userId = activeUserIdRef.current;
     const normSelected = normalizeDateString(selectedMonth);
     const alreadyPaid = incomesRef.current.some(
@@ -1684,13 +1718,18 @@ export default function App() {
       return false;
     }
 
+    const paidAmount =
+      customAmount !== null && customAmount !== undefined && Number(customAmount) > 0
+        ? Number(customAmount)
+        : Number(student.monthlyFee) || 0;
+
     const newIncome = {
       id: createUniqueId('inc'),
       jobId: 'job-online',
       studentId: student.id,
       studentName: student.name,
       title: `اشتراك شهر ${currentMonthName} - ${student.name}`,
-      amount: student.monthlyFee,
+      amount: paidAmount,
       category: 'students',
       date: `${selectedMonth}-01`,
       status: 'received',
@@ -1706,6 +1745,41 @@ export default function App() {
     saveScopedKey(userId, 'incomes', updated);
     persistDirtyIds(userId);
     syncToAllBackends({ incomes: updated }, [newIncome.id]);
+    return true;
+  };
+
+  // Update the actual paid amount for an already-recorded student payment in the active month
+  const handleUpdateStudentPaymentAmount = (student, newAmount) => {
+    const userId = activeUserIdRef.current;
+    const normSelected = normalizeDateString(selectedMonth);
+    const parsedAmount = Number(newAmount);
+    if (!(parsedAmount > 0)) {
+      showToast('يرجى إدخال مبلغ صحيح أكبر من صفر', 'error');
+      return false;
+    }
+
+    let targetId = null;
+    const updated = incomesRef.current.map((inc) => {
+      if (
+        inc.studentId === student.id &&
+        inc.status === 'received' &&
+        normalizeDateString(inc.date).startsWith(normSelected)
+      ) {
+        targetId = inc.id;
+        return { ...inc, amount: parsedAmount };
+      }
+      return inc;
+    });
+
+    if (!targetId) return false;
+
+    dirtyIdsRef.current.add(targetId);
+    incomesRef.current = updated;
+    setIncomes(updated);
+    saveScopedKey(userId, 'incomes', updated);
+    persistDirtyIds(userId);
+    syncToAllBackends({ incomes: updated }, [targetId]);
+    showToast(`تم تعديل المبلغ المدفوع لـ "${student.name}" إلى ${parsedAmount.toLocaleString('ar-EG')} ${currency.symbol}`, 'success');
     return true;
   };
 
@@ -2486,6 +2560,7 @@ export default function App() {
             }}
             onDeleteStudent={handleDeleteStudent}
             onRecordStudentPayment={handleRecordStudentPayment}
+            onUpdateStudentPayment={handleUpdateStudentPaymentAmount}
             onAddClientGroup={handleAddClientGroup}
             onUpdateClientGroup={handleUpdateClientGroup}
             onDeleteClientGroup={handleDeleteClientGroup}
