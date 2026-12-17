@@ -517,6 +517,7 @@ export default function App() {
 
   const [isStudentModalOpen, setIsStudentModalOpen] = useState(false);
   const [editingStudent, setEditingStudent] = useState(null);
+  const [initialGroupForStudentModal, setInitialGroupForStudentModal] = useState('');
 
   const [isJobModalOpen, setIsJobModalOpen] = useState(false);
   const [editingJob, setEditingJob] = useState(null);
@@ -2386,12 +2387,14 @@ export default function App() {
             currentMonthName={currentMonthName}
             profileConfig={profileConfig}
             currency={currency}
-            onOpenAddStudent={() => {
+            onOpenAddStudent={(groupName = '') => {
               setEditingStudent(null);
+              setInitialGroupForStudentModal(typeof groupName === 'string' ? groupName : '');
               setIsStudentModalOpen(true);
             }}
             onEditStudent={(std) => {
               setEditingStudent(std);
+              setInitialGroupForStudentModal('');
               setIsStudentModalOpen(true);
             }}
             onDeleteStudent={handleDeleteStudent}
@@ -2510,6 +2513,7 @@ export default function App() {
         initialJobId={initialJobIdForModal}
         onOpenAddStudent={() => {
           setEditingStudent(null);
+          setInitialGroupForStudentModal('');
           setIsStudentModalOpen(true);
         }}
       />
@@ -2530,6 +2534,8 @@ export default function App() {
         onClose={() => setIsStudentModalOpen(false)}
         onSaveStudent={handleSaveStudent}
         editingStudent={editingStudent}
+        initialGroup={initialGroupForStudentModal}
+        students={students}
         clientGroups={clientGroups}
         profileConfig={profileConfig}
         currency={currency}

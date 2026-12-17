@@ -221,11 +221,15 @@ export default function ClientsPage({
 
         <button
           type="button"
-          onClick={onOpenAddStudent}
+          onClick={() => onOpenAddStudent(groupFilter !== 'all' ? groupFilter : '')}
           className={`${DS.buttons.accent} px-4 py-2.5 text-xs sm:text-sm shrink-0`}
         >
           <Plus className="w-4 h-4" />
-          <span>إضافة {clientSingular} جديد</span>
+          <span>
+            {groupFilter !== 'all'
+              ? `إضافة ${clientSingular} في "${groupFilter}"`
+              : `إضافة ${clientSingular} جديد`}
+          </span>
         </button>
       </div>
 
@@ -285,15 +289,25 @@ export default function ClientsPage({
             <span>إدارة {groupLabel} ({groupBreakdownList.length}):</span>
           </span>
 
-          <div className="flex items-center gap-2">
+          <div className="flex flex-wrap items-center gap-2">
             {groupFilter !== 'all' && (
-              <button
-                type="button"
-                onClick={() => setGroupFilter('all')}
-                className="text-[11px] font-bold text-purple-600 dark:text-purple-400 hover:underline px-2 py-1"
-              >
-                عرض جميع الفئات
-              </button>
+              <>
+                <button
+                  type="button"
+                  onClick={() => onOpenAddStudent(groupFilter)}
+                  className="inline-flex items-center gap-1 px-3 py-1.5 rounded-xl bg-emerald-600 hover:bg-emerald-500 text-white text-[11px] font-bold shadow-sm transition active:scale-95"
+                >
+                  <Plus className="w-3.5 h-3.5" />
+                  <span>إضافة في "{groupFilter}"</span>
+                </button>
+                <button
+                  type="button"
+                  onClick={() => setGroupFilter('all')}
+                  className="text-[11px] font-bold text-purple-600 dark:text-purple-400 hover:underline px-2 py-1"
+                >
+                  عرض جميع الفئات
+                </button>
+              </>
             )}
             {onAddClientGroup && (
               <button
@@ -412,8 +426,29 @@ export default function ClientsPage({
                       متبقي: {grp.remaining.toLocaleString('ar-EG')} {currency.symbol}
                     </span>
                   </div>
-                  <div className="w-full h-1.5 rounded-full bg-white dark:bg-slate-900 overflow-hidden">
+                  <div className="w-full h-1.5 rounded-full bg-white dark:bg-slate-900 overflow-hidden mb-2.5">
                     <div className="h-full bg-purple-500 rounded-full transition-all" style={{ width: `${pct}%` }} />
+                  </div>
+                  <div className="flex items-center justify-between gap-2 pt-2 border-t border-slate-200/60 dark:border-slate-700/60">
+                    <span className="text-[10px] font-bold text-slate-400">
+                      {isSelected ? '✓ محددة الآن' : 'اضغط للتحديد'}
+                    </span>
+                    <button
+                      type="button"
+                      onClick={(e) => {
+                        e.stopPropagation();
+                        setGroupFilter(grp.label);
+                        onOpenAddStudent(grp.label);
+                      }}
+                      className={`inline-flex items-center gap-1 px-2.5 py-1 rounded-lg text-[11px] font-bold transition active:scale-95 ${
+                        isSelected
+                          ? 'bg-purple-600 text-white hover:bg-purple-500 shadow-xs'
+                          : 'bg-white dark:bg-slate-900 text-purple-700 dark:text-purple-300 border border-purple-200/80 dark:border-purple-800/60 hover:bg-purple-50 dark:hover:bg-purple-950/60'
+                      }`}
+                    >
+                      <Plus className="w-3 h-3" />
+                      <span>إضافة هنا</span>
+                    </button>
                   </div>
                 </div>
               );
@@ -471,14 +506,18 @@ export default function ClientsPage({
                 ? `أضف بيانات ${clientsLabel} لتسجيل مدفوعاتهم الشهرية بضغطة زر وتصدير تذكيرات الدفع.`
                 : 'جرّب مسح نص البحث أو اختيار تبويب آخر.'}
             </p>
-            {students.length === 0 && (
+            {(students.length === 0 || groupFilter !== 'all') && (
               <button
                 type="button"
-                onClick={onOpenAddStudent}
+                onClick={() => onOpenAddStudent(groupFilter !== 'all' ? groupFilter : '')}
                 className={`${DS.buttons.accent} px-5 py-2.5 text-xs`}
               >
                 <Plus className="w-4 h-4" />
-                <span>إضافة أول {clientSingular}</span>
+                <span>
+                  {groupFilter !== 'all'
+                    ? `إضافة أول ${clientSingular} في "${groupFilter}"`
+                    : `إضافة أول ${clientSingular}`}
+                </span>
               </button>
             )}
           </div>

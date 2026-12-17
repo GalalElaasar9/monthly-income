@@ -1,13 +1,15 @@
-import React, { useState, useEffect, useRef } from 'react';
-import { X, UserPlus, Save, GraduationCap, DollarSign, Phone, FileText, Check } from 'lucide-react';
+import React, { useState, useEffect, useRef, useMemo } from 'react';
+import { X, Save, GraduationCap, DollarSign, Phone, FileText, Check, Layers } from 'lucide-react';
 import ModalWrapper from './ModalWrapper';
-import { parseNumberInput, GRADE_DEFAULT_FEES } from '../constants';
+import { parseNumberInput } from '../constants';
 
 export default function StudentModal({
   isOpen,
   onClose,
   onSaveStudent,
   editingStudent,
+  initialGroup = '',
+  students = [],
   clientGroups = [],
   profileConfig,
   currency,
@@ -15,10 +17,33 @@ export default function StudentModal({
 }) {
   const clientSingular = profileConfig?.clientSingular || 'مشترك / طالب';
   const groupLabel = profileConfig?.groupLabel || 'الفئة / الباقة / المرحلة';
-  const presets = Array.isArray(clientGroups) && clientGroups.length > 0 ? clientGroups : [];
+
+  // Merge user-defined clientGroups + any distinct categories already used by saved records
+  const presets = useMemo(() => {
+    const map = new Map();
+    (Array.isArray(clientGroups) ? clientGroups : []).forEach((g) => {
+      const label = (g?.label || '').trim();
+      if (label && !map.has(label.toLowerCase())) {
+        map.set(label.toLowerCase(), {
+          label,
+          defaultFee: Number(g.defaultFee) || 0
+        });
+      }
+    });
+    (Array.isArray(students) ? students : []).forEach((s) => {
+      const label = (s?.grade || '').trim();
+      if (label && label !== 'عام' && !map.has(label.toLowerCase())) {
+        map.set(label.toLowerCase(), {
+          label,
+          defaultFee: Number(s.monthlyFee) || 0
+        });
+      }
+    });
+    return Array.from(map.values());
+  }, [clientGroups, students]);
 
   const [name, setName] = useState('');
-  const [grade, setGrade] = useState(presets[0]?.label || 'عام');
+  const [grade, setGrade] = useState('');
   const [monthlyFee, setMonthlyFee] = useState('');
   const [phone, setPhone] = useState('');
   const [notes, setNotes] = useState('');
@@ -29,21 +54,29 @@ export default function StudentModal({
     submittingRef.current = false;
     if (editingStudent) {
       setName(editingStudent.name || '');
-      const initialGroup = editingStudent.grade || presets[0]?.label || 'عام';
-      setGrade(initialGroup);
-      const matched = presets.find((p) => p.label === initialGroup);
-      setMonthlyFee(editingStudent.monthlyFee ? String(editingStudent.monthlyFee) : String(matched?.defaultFee || ''));
+      const editGroup = editingStudent.grade || presets[0]?.label || 'عام';
+      setGrade(editGroup);
+      const matched = presets.find((p) => p.label === editGroup);
+      setMonthlyFee(
+        editingStudent.monthlyFee
+          ? String(editingStudent.monthlyFee)
+          : matched?.defaultFee > 0
+            ? String(matched.defaultFee)
+            : ''
+      );
       setPhone(editingStudent.phone || '');
       setNotes(editingStudent.notes || '');
     } else {
       setName('');
-      const firstGroup = presets[0]?.label || '';
-      setGrade(firstGroup);
-      setMonthlyFee(presets[0]?.defaultFee > 0 ? String(presets[0].defaultFee) : '');
+      const targetGroup = (initialGroup || '').trim() || presets[0]?.label || '';
+      setGrade(targetGroup);
+      const matched = presets.find((p) => p.label === targetGroup);
+      setMonthlyFee(matched?.defaultFee > 0 ? String(matched.defaultFee) : '');
       setPhone('');
       setNotes('');
     }
-  }, [editingStudent, isOpen, presets]);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [editingStudent, isOpen, initialGroup]);
 
   const handleGradeSelect = (newGrade) => {
     setGrade(newGrade);
@@ -136,34 +169,54 @@ export default function StudentModal({
 
         {/* Group / Plan / Grade Selector + Custom Input */}
         <div>
-          <label className="block text-xs font-semibold text-slate-700 dark:text-slate-300 mb-1.5">
-            {groupLabel} <span className="text-rose-500">*</span>
-          </label>
+          <div className="flex items-center justify-between mb-1.5">
+            <label className="flex items-center gap-1.5 text-xs font-semibold text-slate-700 dark:text-slate-300">
+              <Layers className="w-3.5 h-3.5 text-purple-600 dark:text-purple-400" />
+              <span>{groupLabel} <span className="text-rose-500">*</span></span>
+            </label>
+            {presets.length > 0 && (
+              <span className="text-[11px] font-bold text-purple-600 dark:text-purple-400">
+                اختر من الفئات ({presets.length})
+              </span>
+            )}
+          </div>
+
           {presets.length > 0 && (
-            <div className="flex flex-wrap gap-2 mb-2">
-              {presets.map((p) => (
-                <button
-                  key={p.label}
-                  type="button"
-                  onClick={() => handleGradeSelect(p.label)}
-                  className={`px-3 py-2 rounded-xl border text-xs font-bold transition flex items-center gap-1.5 ${
-                    grade === p.label
-                      ? 'bg-purple-50 dark:bg-purple-950/50 border-purple-500 text-purple-900 dark:text-purple-200 ring-2 ring-purple-500/20'
-                      : 'bg-slate-50 dark:bg-slate-800 border-slate-200 dark:border-slate-700 text-slate-700 dark:text-slate-300'
-                  }`}
-                >
-                  <span>{p.label}</span>
-                  {p.defaultFee > 0 && (
-                    <span className="text-[10px] opacity-75">({p.defaultFee} {currency.symbol})</span>
-                  )}
-                </button>
-              ))}
+            <div className="flex flex-wrap gap-2 mb-2.5">
+              {presets.map((p) => {
+                const isActive = grade.trim().toLowerCase() === p.label.trim().toLowerCase();
+                return (
+                  <button
+                    key={p.label}
+                    type="button"
+                    onClick={() => handleGradeSelect(p.label)}
+                    className={`px-3 py-2 rounded-xl border text-xs font-bold transition flex items-center gap-1.5 active:scale-95 ${
+                      isActive
+                        ? 'bg-purple-600 text-white border-purple-600 shadow-sm shadow-purple-500/25 ring-2 ring-purple-500/30'
+                        : 'bg-slate-50 dark:bg-slate-800 border-slate-200 dark:border-slate-700 text-slate-700 dark:text-slate-300 hover:border-purple-400'
+                    }`}
+                  >
+                    {isActive && <Check className="w-3.5 h-3.5 shrink-0" />}
+                    <span>{p.label}</span>
+                    {p.defaultFee > 0 && (
+                      <span className={`text-[10px] ${isActive ? 'text-purple-100' : 'opacity-75'}`}>
+                        ({p.defaultFee} {currency.symbol})
+                      </span>
+                    )}
+                  </button>
+                );
+              })}
             </div>
           )}
+
           <input
             type="text"
             required
-            placeholder={`اكتب ${groupLabel} (مثل: أولى ثانوي، باقة VIP، عميل شهري)...`}
+            placeholder={
+              presets.length > 0
+                ? 'أو اكتب اسم فئة جديدة مخصصة...'
+                : `اكتب ${groupLabel} (مثل: أولى ثانوي، باقة VIP، عميل شهري)...`
+            }
             value={grade}
             onChange={(e) => setGrade(e.target.value)}
             className="w-full px-3.5 py-2 rounded-xl bg-slate-50 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 text-xs text-slate-900 dark:text-white outline-none focus:ring-2 focus:ring-purple-500 transition"
