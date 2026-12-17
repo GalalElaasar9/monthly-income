@@ -1,7 +1,15 @@
 import React, { useState, useEffect, useRef, useMemo } from 'react';
 import { X, Save, GraduationCap, DollarSign, Phone, FileText, Check, Layers } from 'lucide-react';
 import ModalWrapper from './ModalWrapper';
-import { parseNumberInput } from '../constants';
+import { parseNumberInput, GRADE_DEFAULT_FEES } from '../constants';
+
+const resolveDefaultFee = (label) => {
+  const clean = (label || '').trim();
+  if (GRADE_DEFAULT_FEES[clean] !== undefined) return GRADE_DEFAULT_FEES[clean];
+  if (clean.includes('أولى')) return 250;
+  if (clean.includes('تانية') || clean.includes('ثانية')) return 300;
+  return 0;
+};
 
 export default function StudentModal({
   isOpen,
@@ -19,14 +27,16 @@ export default function StudentModal({
   const groupLabel = profileConfig?.groupLabel || 'الفئة / الباقة / المرحلة';
 
   // Merge user-defined clientGroups + any distinct categories already used by saved records
+  // Default fee uses saved group override first, otherwise falls back to GRADE_DEFAULT_FEES (أولى ثانوي: 250, تانية ثانوي: 300)
   const presets = useMemo(() => {
     const map = new Map();
     (Array.isArray(clientGroups) ? clientGroups : []).forEach((g) => {
       const label = (g?.label || '').trim();
       if (label && !map.has(label.toLowerCase())) {
+        const explicitFee = Number(g.defaultFee);
         map.set(label.toLowerCase(), {
           label,
-          defaultFee: Number(g.defaultFee) || 0
+          defaultFee: explicitFee > 0 ? explicitFee : resolveDefaultFee(label)
         });
       }
     });
@@ -35,7 +45,7 @@ export default function StudentModal({
       if (label && label !== 'عام' && !map.has(label.toLowerCase())) {
         map.set(label.toLowerCase(), {
           label,
-          defaultFee: Number(s.monthlyFee) || 0
+          defaultFee: resolveDefaultFee(label)
         });
       }
     });

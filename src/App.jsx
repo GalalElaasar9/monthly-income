@@ -43,6 +43,7 @@ import {
   DEFAULT_CURRENCY,
   CATEGORIES,
   ARABIC_MONTHS,
+  GRADE_DEFAULT_FEES,
   normalizeDateString,
   UNIVERSAL_PROFILE_CONFIG
 } from './constants';
@@ -1533,7 +1534,7 @@ export default function App() {
       const newGroup = {
         id: createUniqueId('grp'),
         label: cleanGrade,
-        defaultFee: Number(safeStudent.monthlyFee) || 0
+        defaultFee: GRADE_DEFAULT_FEES[cleanGrade] || Number(safeStudent.monthlyFee) || 0
       };
       const updatedGroups = [...clientGroupsRef.current, newGroup];
       dirtyIdsRef.current.add(newGroup.id);
@@ -1566,6 +1567,58 @@ export default function App() {
     persistDirtyIds(userId);
     syncToAllBackends({ clientGroups: updated }, [newGroup.id]);
     showToast(`تمت إضافة فئة "${cleanLabel}" بنجاح`, 'success');
+  };
+
+  const handleUpdateClientGroup = (targetLabel, { label: nextLabelInput, defaultFee }) => {
+    const userId = activeUserIdRef.current;
+    const cleanTarget = (targetLabel || '').trim();
+    const cleanNextLabel = (nextLabelInput || cleanTarget).trim();
+    const resolvedFee = Math.max(0, Number(defaultFee) || 0);
+    if (!cleanTarget || !cleanNextLabel) return;
+
+    const prevGroups = clientGroupsRef.current;
+    const existingIdx = prevGroups.findIndex((g) => g.label.toLowerCase() === cleanTarget.toLowerCase());
+    let updatedGroups;
+    let touchedGroupId;
+
+    if (existingIdx >= 0) {
+      touchedGroupId = prevGroups[existingIdx].id;
+      updatedGroups = prevGroups.map((g, idx) =>
+        idx === existingIdx ? { ...g, label: cleanNextLabel, defaultFee: resolvedFee } : g
+      );
+    } else {
+      touchedGroupId = createUniqueId('grp');
+      updatedGroups = [...prevGroups, { id: touchedGroupId, label: cleanNextLabel, defaultFee: resolvedFee }];
+    }
+
+    deletedIdsRef.current.delete(touchedGroupId);
+    dirtyIdsRef.current.add(touchedGroupId);
+    clientGroupsRef.current = updatedGroups;
+    setClientGroups(updatedGroups);
+    saveScopedKey(userId, 'clientGroups', updatedGroups);
+
+    const patch = { clientGroups: updatedGroups };
+    const touchedIds = [touchedGroupId];
+
+    if (cleanNextLabel !== cleanTarget) {
+      const updatedStudents = studentsRef.current.map((s) =>
+        (s.grade || '').trim() === cleanTarget ? { ...s, grade: cleanNextLabel } : s
+      );
+      updatedStudents.forEach((s, idx) => {
+        if (s !== studentsRef.current[idx]) {
+          dirtyIdsRef.current.add(s.id);
+          touchedIds.push(s.id);
+        }
+      });
+      studentsRef.current = updatedStudents;
+      setStudents(updatedStudents);
+      saveScopedKey(userId, 'students', updatedStudents);
+      patch.students = updatedStudents;
+    }
+
+    persistDirtyIds(userId);
+    syncToAllBackends(patch, touchedIds);
+    showToast(`تم تحديث السعر الافتراضي لفئة "${cleanNextLabel}" بنجاح`, 'success');
   };
 
   const handleDeleteClientGroup = (groupLabelToRemove) => {
@@ -2434,6 +2487,7 @@ export default function App() {
             onDeleteStudent={handleDeleteStudent}
             onRecordStudentPayment={handleRecordStudentPayment}
             onAddClientGroup={handleAddClientGroup}
+            onUpdateClientGroup={handleUpdateClientGroup}
             onDeleteClientGroup={handleDeleteClientGroup}
             openConfirm={openConfirm}
             showToast={showToast}

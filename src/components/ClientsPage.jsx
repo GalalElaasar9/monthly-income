@@ -16,6 +16,7 @@ import {
   X
 } from 'lucide-react';
 import { DS } from '../designSystem';
+import { GRADE_DEFAULT_FEES } from '../constants';
 import { buildWhatsAppPaymentUrl } from '../utils/finance';
 
 export default function ClientsPage({
@@ -31,6 +32,7 @@ export default function ClientsPage({
   onDeleteStudent,
   onRecordStudentPayment,
   onAddClientGroup,
+  onUpdateClientGroup,
   onDeleteClientGroup,
   openConfirm,
   showToast
@@ -45,6 +47,8 @@ export default function ClientsPage({
   const [isAddingGroup, setIsAddingGroup] = useState(false);
   const [newGroupLabel, setNewGroupLabel] = useState('');
   const [newGroupFee, setNewGroupFee] = useState('');
+  const [editingGroupLabel, setEditingGroupLabel] = useState(null);
+  const [editGroupFeeDraft, setEditGroupFeeDraft] = useState('');
 
   const isMonthEndingSoon = useMemo(() => {
     try {
@@ -81,15 +85,24 @@ export default function ClientsPage({
     });
   }, [students, currentMonthIncomes, isMonthEndingSoon]);
 
+  const resolveDefaultFeeForLabel = (lbl) => {
+    const clean = (lbl || '').trim();
+    if (GRADE_DEFAULT_FEES[clean] !== undefined) return GRADE_DEFAULT_FEES[clean];
+    if (clean.includes('أولى')) return 250;
+    if (clean.includes('تانية') || clean.includes('ثانية')) return 300;
+    return 0;
+  };
+
   const groupBreakdownList = useMemo(() => {
     const map = new Map();
     const savedGroups = Array.isArray(clientGroups) ? clientGroups : [];
     savedGroups.forEach((p) => {
       if (p?.label && !map.has(p.label)) {
+        const savedFee = Number(p.defaultFee);
         map.set(p.label, {
           id: p.id || null,
           label: p.label,
-          defaultFee: Number(p.defaultFee) || 0,
+          defaultFee: savedFee > 0 ? savedFee : resolveDefaultFeeForLabel(p.label),
           items: [],
           collected: 0,
           remaining: 0,
@@ -101,7 +114,15 @@ export default function ClientsPage({
     clientsWithStatus.forEach((s) => {
       const key = s.groupName || 'عام';
       if (!map.has(key)) {
-        map.set(key, { id: null, label: key, defaultFee: 0, items: [], collected: 0, remaining: 0, paid: 0 });
+        map.set(key, {
+          id: null,
+          label: key,
+          defaultFee: resolveDefaultFeeForLabel(key),
+          items: [],
+          collected: 0,
+          remaining: 0,
+          paid: 0
+        });
       }
       const entry = map.get(key);
       entry.items.push(s);
@@ -115,6 +136,13 @@ export default function ClientsPage({
 
     return Array.from(map.values());
   }, [clientsWithStatus, clientGroups]);
+
+  const handleSaveGroupFee = (grpLabel) => {
+    const feeNum = Math.max(0, parseFloat(editGroupFeeDraft) || 0);
+    onUpdateClientGroup?.(grpLabel, { label: grpLabel, defaultFee: feeNum });
+    setEditingGroupLabel(null);
+    setEditGroupFeeDraft('');
+  };
 
   const handleCreateGroupSubmit = (e) => {
     e.preventDefault();
@@ -225,11 +253,7 @@ export default function ClientsPage({
           className={`${DS.buttons.accent} px-4 py-2.5 text-xs sm:text-sm shrink-0`}
         >
           <Plus className="w-4 h-4" />
-          <span>
-            {groupFilter !== 'all'
-              ? `إضافة ${clientSingular} في "${groupFilter}"`
-              : `إضافة ${clientSingular} جديد`}
-          </span>
+          <span>إضافة {clientSingular} جديد</span>
         </button>
       </div>
 
@@ -291,23 +315,13 @@ export default function ClientsPage({
 
           <div className="flex flex-wrap items-center gap-2">
             {groupFilter !== 'all' && (
-              <>
-                <button
-                  type="button"
-                  onClick={() => onOpenAddStudent(groupFilter)}
-                  className="inline-flex items-center gap-1 px-3 py-1.5 rounded-xl bg-emerald-600 hover:bg-emerald-500 text-white text-[11px] font-bold shadow-sm transition active:scale-95"
-                >
-                  <Plus className="w-3.5 h-3.5" />
-                  <span>إضافة في "{groupFilter}"</span>
-                </button>
-                <button
-                  type="button"
-                  onClick={() => setGroupFilter('all')}
-                  className="text-[11px] font-bold text-purple-600 dark:text-purple-400 hover:underline px-2 py-1"
-                >
-                  عرض جميع الفئات
-                </button>
-              </>
+              <button
+                type="button"
+                onClick={() => setGroupFilter('all')}
+                className="text-[11px] font-bold text-purple-600 dark:text-purple-400 hover:underline px-2 py-1"
+              >
+                عرض جميع الفئات
+              </button>
             )}
             {onAddClientGroup && (
               <button
@@ -397,12 +411,37 @@ export default function ClientsPage({
                       : 'border-slate-200/80 dark:border-slate-800 bg-slate-50/70 dark:bg-slate-800/40 hover:border-purple-300'
                   }`}
                 >
-                  <div className="flex items-center justify-between gap-2 text-xs font-bold mb-2">
-                    <span className="text-purple-700 dark:text-purple-300 truncate">{grp.label}</span>
-                    <div className="flex items-center gap-1.5 shrink-0">
+                  <div className="flex items-center justify-between gap-2 text-xs font-bold mb-1.5">
+                    <div className="flex items-center gap-1.5 min-w-0">
+                      <span className="text-purple-700 dark:text-purple-300 truncate">{grp.label}</span>
+                      {grp.defaultFee > 0 && (
+                        <span className="text-[10px] px-1.5 py-0.5 rounded-md bg-purple-100/80 dark:bg-purple-900/50 text-purple-700 dark:text-purple-300 font-bold shrink-0">
+                          {grp.defaultFee} {currency.symbol}
+                        </span>
+                      )}
+                    </div>
+                    <div className="flex items-center gap-1 shrink-0">
                       <span className="text-[11px] text-slate-500">
                         {grp.paid}/{grp.items.length} سددوا
                       </span>
+                      {onUpdateClientGroup && grp.label !== 'عام' && (
+                        <button
+                          type="button"
+                          onClick={(e) => {
+                            e.stopPropagation();
+                            if (editingGroupLabel === grp.label) {
+                              setEditingGroupLabel(null);
+                            } else {
+                              setEditingGroupLabel(grp.label);
+                              setEditGroupFeeDraft(String(grp.defaultFee || ''));
+                            }
+                          }}
+                          className="p-1 rounded-lg text-slate-400 hover:text-indigo-600 hover:bg-indigo-50 dark:hover:bg-indigo-950/50 transition"
+                          title={`تعديل السعر الافتراضي لفئة ${grp.label}`}
+                        >
+                          <Edit2 className="w-3.5 h-3.5" />
+                        </button>
+                      )}
                       {onDeleteClientGroup && grp.label !== 'عام' && (
                         <button
                           type="button"
@@ -418,6 +457,44 @@ export default function ClientsPage({
                       )}
                     </div>
                   </div>
+                  {editingGroupLabel === grp.label && (
+                    <div
+                      onClick={(e) => e.stopPropagation()}
+                      className="mb-2.5 p-2 rounded-xl bg-white dark:bg-slate-900 border border-indigo-200 dark:border-indigo-800/60 flex items-center gap-1.5"
+                    >
+                      <input
+                        type="number"
+                        min="0"
+                        step="any"
+                        placeholder="السعر الافتراضي"
+                        value={editGroupFeeDraft}
+                        onChange={(e) => setEditGroupFeeDraft(e.target.value)}
+                        onKeyDown={(e) => {
+                          if (e.key === 'Enter') {
+                            e.preventDefault();
+                            handleSaveGroupFee(grp.label);
+                          } else if (e.key === 'Escape') {
+                            setEditingGroupLabel(null);
+                          }
+                        }}
+                        className="w-24 px-2 py-1 rounded-lg bg-slate-50 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 text-xs font-bold text-slate-900 dark:text-white outline-none focus:ring-2 focus:ring-indigo-500"
+                      />
+                      <button
+                        type="button"
+                        onClick={() => handleSaveGroupFee(grp.label)}
+                        className="px-2.5 py-1 rounded-lg bg-indigo-600 hover:bg-indigo-500 text-white text-[11px] font-bold transition"
+                      >
+                        حفظ
+                      </button>
+                      <button
+                        type="button"
+                        onClick={() => setEditingGroupLabel(null)}
+                        className="px-2 py-1 rounded-lg text-[11px] text-slate-500 hover:text-slate-700"
+                      >
+                        إلغاء
+                      </button>
+                    </div>
+                  )}
                   <div className="flex items-center justify-between text-[11px] mb-1.5">
                     <span className="text-emerald-600 dark:text-emerald-400 font-bold sensitive-amount">
                       محصل: {grp.collected.toLocaleString('ar-EG')} {currency.symbol}
