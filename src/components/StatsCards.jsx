@@ -73,7 +73,7 @@ export default function StatsCards({
               الدخل المحصل ناقص إجمالي المبالغ المسحوبة
             </p>
             <div className="flex items-baseline gap-2 flex-wrap">
-              <span className={`text-2xl sm:text-4xl font-black tracking-tight ${
+              <span className={`text-2xl sm:text-4xl font-black tracking-tight sensitive-amount tabular-nums ${
                 netRemaining < 0 ? 'text-rose-600 dark:text-rose-400' : 'text-slate-900 dark:text-white'
               }`}>
                 {netRemaining.toLocaleString('ar-EG')}
@@ -116,7 +116,7 @@ export default function StatsCards({
               المبالغ الشخصية والمصروفات التي تم سحبها هذا الشهر
             </p>
             <div className="flex items-baseline gap-2 flex-wrap">
-              <span className="text-2xl sm:text-4xl font-black text-slate-900 dark:text-white tracking-tight">
+              <span className="text-2xl sm:text-4xl font-black text-slate-900 dark:text-white tracking-tight sensitive-amount tabular-nums">
                 {totalWithdrawn.toLocaleString('ar-EG')}
               </span>
               <span className="text-sm sm:text-base font-bold text-rose-600 dark:text-rose-400">
@@ -159,7 +159,7 @@ export default function StatsCards({
           <div className="space-y-0.5 sm:space-y-1">
             <p className="text-[10px] sm:text-xs text-slate-500 dark:text-slate-400 truncate">الدخل المحصل</p>
             <div className="flex items-baseline gap-1 flex-wrap">
-              <span className="text-lg sm:text-3xl font-black text-slate-900 dark:text-white tracking-tight">
+              <span className="text-lg sm:text-3xl font-black text-slate-900 dark:text-white tracking-tight sensitive-amount tabular-nums">
                 {receivedTotal.toLocaleString('ar-EG')}
               </span>
               <span className="text-[10px] sm:text-sm font-bold text-slate-400">
@@ -189,7 +189,7 @@ export default function StatsCards({
           <div className="space-y-0.5 sm:space-y-1">
             <p className="text-[10px] sm:text-xs text-slate-500 dark:text-slate-400 truncate">مستحقات متوقعة</p>
             <div className="flex items-baseline gap-1 flex-wrap">
-              <span className="text-lg sm:text-3xl font-black text-slate-900 dark:text-white tracking-tight">
+              <span className="text-lg sm:text-3xl font-black text-slate-900 dark:text-white tracking-tight sensitive-amount tabular-nums">
                 {pendingTotal.toLocaleString('ar-EG')}
               </span>
               <span className="text-[10px] sm:text-sm font-bold text-slate-400">
@@ -219,7 +219,7 @@ export default function StatsCards({
           <div className="space-y-0.5 sm:space-y-1">
             <p className="text-[10px] sm:text-xs text-slate-500 dark:text-slate-400 truncate">المجموع الكلي</p>
             <div className="flex items-baseline gap-1 flex-wrap">
-              <span className="text-lg sm:text-3xl font-black text-slate-900 dark:text-white tracking-tight">
+              <span className="text-lg sm:text-3xl font-black text-slate-900 dark:text-white tracking-tight sensitive-amount tabular-nums">
                 {overallTotal.toLocaleString('ar-EG')}
               </span>
               <span className="text-[10px] sm:text-sm font-bold text-slate-400">

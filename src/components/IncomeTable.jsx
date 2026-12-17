@@ -12,7 +12,8 @@ import {
   Calendar,
   Users,
   ChevronLeft,
-  ChevronRight
+  ChevronRight,
+  Printer
 } from 'lucide-react';
 import { CATEGORIES } from '../constants';
 import CategoryIcon from './CategoryIcon';
@@ -62,6 +63,47 @@ export default function IncomeTable({
   }, [incomes, searchQuery, selectedJobFilter, statusFilter, sortBy]);
 
   const filteredTotal = filteredIncomes.reduce((acc, curr) => acc + curr.amount, 0);
+
+  const handlePrintReceipt = (item) => {
+    const win = window.open('', '_blank', 'width=640,height=680');
+    if (!win) return;
+    const statusLabel = item.status === 'received' ? 'مُستلم بالكامل ✅' : 'قيد الانتظار ⏳';
+    win.document.write(`<!doctype html>
+      <html dir="rtl" lang="ar">
+      <head>
+        <meta charset="utf-8" />
+        <title>إيصال استلام - ${item.title}</title>
+        <style>
+          body { font-family: Tahoma, Arial, sans-serif; padding: 32px; background: #f8fafc; color: #0f172a; }
+          .card { max-width: 520px; margin: 0 auto; background: #fff; border: 1px solid #cbd5e1; border-radius: 16px; padding: 28px; }
+          .head { display: flex; justify-content: space-between; align-items: center; border-bottom: 2px solid #10b981; padding-bottom: 14px; margin-bottom: 18px; }
+          .brand { font-size: 20px; font-weight: bold; color: #059669; }
+          .ref { font-size: 11px; color: #64748b; }
+          .amt { font-size: 28px; font-weight: bold; color: #059669; text-align: center; background: #ecfdf5; padding: 14px; border-radius: 12px; margin: 16px 0; }
+          .row { display: flex; justify-content: space-between; padding: 8px 0; border-bottom: 1px dashed #e2e8f0; font-size: 13px; }
+          .lbl { color: #64748b; }
+          .foot { text-align: center; font-size: 11px; color: #94a3b8; margin-top: 22px; }
+        </style>
+      </head>
+      <body>
+        <div class="card">
+          <div class="head">
+            <div class="brand">رصيدي • إيصال مالي</div>
+            <div class="ref">مرجع: #${String(item.id || '').slice(-8).toUpperCase()}</div>
+          </div>
+          <div class="amt">${Number(item.amount || 0).toLocaleString('ar-EG')} ${currency.symbol}</div>
+          <div class="row"><span class="lbl">البيان:</span><strong>${item.title || '-'}</strong></div>
+          <div class="row"><span class="lbl">الطرف / العميل:</span><strong>${item.studentName || item.client || 'غير محدد'}</strong></div>
+          <div class="row"><span class="lbl">التاريخ:</span><strong>${item.date || '-'}</strong></div>
+          <div class="row"><span class="lbl">الحالة:</span><strong>${statusLabel}</strong></div>
+          ${item.notes ? `<div class="row"><span class="lbl">ملاحظات:</span><strong>${item.notes}</strong></div>` : ''}
+          <div class="foot">تم الإصدار إلكترونياً عبر منصة رصيدي</div>
+        </div>
+        <script>window.onload = () => { window.print(); };</script>
+      </body>
+      </html>`);
+    win.document.close();
+  };
 
   // Pagination: 8 items per page
   const ITEMS_PER_PAGE = 8;
@@ -296,7 +338,7 @@ export default function IncomeTable({
                       {/* Amount */}
                       <td className="py-4 px-4 whitespace-nowrap">
                         <div className="flex items-baseline gap-1 font-bold">
-                          <span className="text-base text-slate-900 dark:text-white">
+                          <span className="text-base text-slate-900 dark:text-white sensitive-amount tabular-nums">
                             {item.amount.toLocaleString('ar-EG')}
                           </span>
                           <span className="text-xs text-slate-400 font-normal">
@@ -333,6 +375,14 @@ export default function IncomeTable({
                       {/* Actions */}
                       <td className="py-4 px-4 text-center whitespace-nowrap">
                         <div className="flex items-center justify-center gap-1.5">
+                          <button
+                            type="button"
+                            onClick={() => handlePrintReceipt(item)}
+                            title="إيصال دفع / طباعة فاتورة"
+                            className="p-1.5 rounded-lg text-slate-500 hover:text-indigo-600 hover:bg-indigo-50 dark:hover:bg-slate-800 transition"
+                          >
+                            <Printer className="w-4 h-4" />
+                          </button>
                           <button
                             onClick={() => onEditIncome(item)}
                             title="تعديل هذا الدخل"

@@ -1,0 +1,144 @@
+import React from 'react';
+import {
+  Wallet,
+  Coins,
+  PiggyBank,
+  Scale,
+  BarChart3,
+  Repeat,
+  Calculator,
+  Users,
+  Plus,
+  Settings,
+  ShieldCheck
+} from 'lucide-react';
+
+export default function Sidebar({
+  activeTab,
+  onSwitchTab,
+  totalWalletsBalance = 0,
+  currency,
+  profileConfig,
+  clientsCount = 0,
+  dueRecurringCount = 0,
+  activeDebtsCount = 0,
+  onOpenStudentsModal,
+  onOpenAuthModal,
+  onOpenAddModal,
+  onOpenAddWithdrawal
+}) {
+  const navGroups = [
+    {
+      label: 'الإدارة اليومية',
+      items: [
+        { id: 'incomes', title: 'لوحة التحكم والدخل', icon: Wallet },
+        { id: 'withdrawals', title: 'المسحوبات والميزانية', icon: Coins },
+        { id: 'recurring', title: 'الفواتير الدورية', icon: Repeat, badge: dueRecurringCount > 0 ? dueRecurringCount : null }
+      ]
+    },
+    {
+      label: 'الثروة والالتزامات',
+      items: [
+        { id: 'wallets', title: 'المحافظ والأهداف', icon: PiggyBank },
+        { id: 'debts', title: 'الديون والأقساط', icon: Scale, badge: activeDebtsCount > 0 ? activeDebtsCount : null },
+        { id: 'clients_shortcut', title: profileConfig?.clientsLabel || 'العملاء والاشتراكات', icon: Users, badge: clientsCount > 0 ? clientsCount : null, onClick: onOpenStudentsModal }
+      ]
+    },
+    {
+      label: 'الخدمات والتحليلات',
+      items: [
+        { id: 'tools', title: 'الخدمات والحاسبات', icon: Calculator },
+        { id: 'analytics', title: 'التقارير السنوية و PDF', icon: BarChart3 }
+      ]
+    }
+  ];
+
+  return (
+    <aside className="hidden lg:flex lg:flex-col lg:w-64 xl:w-72 shrink-0 border-l border-slate-200/80 dark:border-slate-800/80 bg-white/90 dark:bg-slate-900/90 backdrop-blur-md sticky top-16 sm:top-20 h-[calc(100vh-5rem)] p-4 justify-between overflow-y-auto">
+      <div className="space-y-5">
+        {/* Domain Profile Pill */}
+        <button
+          type="button"
+          onClick={onOpenAuthModal}
+          className="w-full p-3 rounded-2xl bg-slate-50 dark:bg-slate-800/70 border border-slate-200/80 dark:border-slate-700/80 flex items-center justify-between text-right hover:border-emerald-500/40 transition"
+        >
+          <div className="min-w-0">
+            <span className="text-[10px] text-slate-400 block">وضع المنصة النشط</span>
+            <span className="text-xs font-extrabold text-slate-900 dark:text-white truncate block">
+              {profileConfig?.label || 'إدارة مالية شاملة'}
+            </span>
+          </div>
+          <Settings className="w-4 h-4 text-slate-400 shrink-0" />
+        </button>
+
+        {/* Quick Actions */}
+        <div className="grid grid-cols-2 gap-2">
+          <button
+            type="button"
+            onClick={onOpenAddModal}
+            className="py-2 px-2.5 rounded-xl bg-gradient-to-r from-emerald-600 to-teal-500 text-white text-xs font-bold shadow-sm flex items-center justify-center gap-1 hover:opacity-95 transition active:scale-95"
+          >
+            <Plus className="w-3.5 h-3.5" />
+            <span>دخل جديد</span>
+          </button>
+          <button
+            type="button"
+            onClick={onOpenAddWithdrawal}
+            className="py-2 px-2.5 rounded-xl bg-rose-50 dark:bg-rose-950/50 text-rose-700 dark:text-rose-300 border border-rose-200 dark:border-rose-800/60 text-xs font-bold flex items-center justify-center gap-1 hover:bg-rose-100 transition active:scale-95"
+          >
+            <Plus className="w-3.5 h-3.5" />
+            <span>سحب / مصروف</span>
+          </button>
+        </div>
+
+        {/* Categorized Navigation */}
+        <nav className="space-y-4">
+          {navGroups.map((group) => (
+            <div key={group.label} className="space-y-1">
+              <div className="px-2.5 text-[10px] font-extrabold text-slate-400 tracking-wider">
+                {group.label}
+              </div>
+              {group.items.map((item) => {
+                const IconComp = item.icon;
+                const isActive = activeTab === item.id;
+                return (
+                  <button
+                    key={item.id}
+                    type="button"
+                    onClick={() => (item.onClick ? item.onClick() : onSwitchTab(item.id))}
+                    className={`w-full flex items-center justify-between gap-2 px-3 py-2.5 rounded-xl text-xs font-bold transition ${
+                      isActive
+                        ? 'bg-emerald-50 dark:bg-emerald-950/60 text-emerald-700 dark:text-emerald-300 ring-1 ring-emerald-500/30 shadow-xs'
+                        : 'text-slate-600 dark:text-slate-300 hover:bg-slate-100 dark:hover:bg-slate-800/70'
+                    }`}
+                  >
+                    <div className="flex items-center gap-2.5 min-w-0">
+                      <IconComp className={`w-4 h-4 shrink-0 ${isActive ? 'text-emerald-600 dark:text-emerald-400' : 'text-slate-400'}`} />
+                      <span className="truncate">{item.title}</span>
+                    </div>
+                    {item.badge !== null && item.badge !== undefined && (
+                      <span className="text-[10px] px-1.5 py-0.5 rounded-full bg-slate-200 dark:bg-slate-700 text-slate-700 dark:text-slate-200 font-black">
+                        {item.badge}
+                      </span>
+                    )}
+                  </button>
+                );
+              })}
+            </div>
+          ))}
+        </nav>
+      </div>
+
+      {/* Bottom Total Wallets Card */}
+      <div className="mt-4 p-4 rounded-2xl bg-gradient-to-tr from-slate-900 to-emerald-950 text-white space-y-1.5 shadow-md">
+        <div className="flex items-center justify-between text-[11px] text-emerald-300 font-bold">
+          <span>رصيد المحافظ الإجمالي</span>
+          <ShieldCheck className="w-3.5 h-3.5" />
+        </div>
+        <div className="text-lg font-black sensitive-amount tabular-nums">
+          {totalWalletsBalance.toLocaleString('ar-EG')} <span className="text-xs font-normal opacity-80">{currency.symbol}</span>
+        </div>
+      </div>
+    </aside>
+  );
+}

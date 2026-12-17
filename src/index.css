@@ -96,6 +96,17 @@ button, a, input, select, textarea {
   transform: translateY(-3px);
 }
 
+/* Privacy mode blurring for sensitive financial amounts */
+.privacy-active .sensitive-amount {
+  filter: blur(8px);
+  user-select: none;
+  transition: filter 0.2s ease;
+}
+
+.tabular-nums {
+  font-variant-numeric: tabular-nums;
+}
+
 /* Custom scrollbars */
 ::-webkit-scrollbar {
   width: 6px;

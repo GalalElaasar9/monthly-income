@@ -15,6 +15,7 @@ export default function ExportModal({
   budgets = [],
   savingsGoals = [],
   debts = [],
+  recurringBills = [],
   workProfile = 'personal',
   monthlyGoal = 35000,
   onImportData,
@@ -106,6 +107,7 @@ export default function ExportModal({
         budgets,
         savingsGoals,
         debts,
+        recurringBills,
         monthlyGoal
       };
       const dataStr = 'data:text/json;charset=utf-8,' + encodeURIComponent(JSON.stringify(backupData, null, 2));

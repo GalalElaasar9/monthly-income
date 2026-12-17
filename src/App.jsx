@@ -8,10 +8,14 @@ import IncomeModal from './components/IncomeModal';
 import WithdrawalModal from './components/WithdrawalModal';
 import WithdrawalsList from './components/WithdrawalsList';
 import WithdrawalsPage from './components/WithdrawalsPage';
-import { Wallet, Coins, Plus, Calendar, PiggyBank, Scale, BarChart3 } from 'lucide-react';
+import { Wallet, Coins, Plus, Calendar, PiggyBank, Scale, BarChart3, Repeat, Calculator } from 'lucide-react';
+import Sidebar from './components/Sidebar';
+import FinancialHealthHero from './components/FinancialHealthHero';
 import WalletsPage from './components/WalletsPage';
 import DebtsPage from './components/DebtsPage';
 import AnalyticsPage from './components/AnalyticsPage';
+import RecurringPage from './components/RecurringPage';
+import ToolsPage from './components/ToolsPage';
 import GoalModal from './components/GoalModal';
 import ExportModal from './components/ExportModal';
 import SmartInsights from './components/SmartInsights';
@@ -119,6 +123,7 @@ const loadScopedUserData = (userId) => {
       budgets: [],
       savingsGoals: [],
       debts: [],
+      recurringBills: [],
       workProfile: 'personal',
       currencyCode: DEFAULT_CURRENCY.code,
       monthlyGoal: 35000,
@@ -173,6 +178,7 @@ const loadScopedUserData = (userId) => {
   const budgets = safeParseArray(localStorage.getItem(getScopedKey(userId, 'budgets')), []);
   const savingsGoals = safeParseArray(localStorage.getItem(getScopedKey(userId, 'savingsGoals')), []);
   const debts = safeParseArray(localStorage.getItem(getScopedKey(userId, 'debts')), []);
+  const recurringBills = safeParseArray(localStorage.getItem(getScopedKey(userId, 'recurringBills')), []);
   const savedProfile = localStorage.getItem(getScopedKey(userId, 'workProfile'));
   const workProfile = savedProfile || (students.length > 0 ? 'teacher' : 'personal');
   const currencyCode = localStorage.getItem(getScopedKey(userId, 'currencyCode')) || DEFAULT_CURRENCY.code;
@@ -191,6 +197,7 @@ const loadScopedUserData = (userId) => {
     budgets,
     savingsGoals,
     debts,
+    recurringBills,
     workProfile,
     currencyCode,
     monthlyGoal,
@@ -261,6 +268,7 @@ const computeSyncSignature = (data) => {
       budgets: data.budgets || [],
       savingsGoals: data.savingsGoals || [],
       debts: data.debts || [],
+      recurringBills: data.recurringBills || [],
       workProfile: data.workProfile || 'personal',
       currency: data.currency || 'EGP',
       monthlyGoal: data.monthlyGoal || 0
@@ -370,6 +378,7 @@ export default function App() {
         budgets: dataPayload.budgets !== undefined ? dataPayload.budgets : budgetsRef.current,
         savingsGoals: dataPayload.savingsGoals !== undefined ? dataPayload.savingsGoals : savingsGoalsRef.current,
         debts: dataPayload.debts !== undefined ? dataPayload.debts : debtsRef.current,
+        recurringBills: dataPayload.recurringBills !== undefined ? dataPayload.recurringBills : recurringBillsRef.current,
         workProfile: dataPayload.workProfile !== undefined ? dataPayload.workProfile : workProfileRef.current,
         currency: dataPayload.currency !== undefined ? dataPayload.currency : currencyCodeRef.current,
         monthlyGoal: dataPayload.monthlyGoal !== undefined ? dataPayload.monthlyGoal : monthlyGoalRef.current
@@ -391,6 +400,7 @@ export default function App() {
   const [budgets, setBudgets] = useState(() => initialScopedData.budgets);
   const [savingsGoals, setSavingsGoals] = useState(() => initialScopedData.savingsGoals);
   const [debts, setDebts] = useState(() => initialScopedData.debts);
+  const [recurringBills, setRecurringBills] = useState(() => initialScopedData.recurringBills);
   const [workProfile, setWorkProfile] = useState(() => initialScopedData.workProfile);
   const [currencyCode, setCurrencyCode] = useState(() => initialScopedData.currencyCode);
   const [monthlyGoal, setMonthlyGoal] = useState(() => initialScopedData.monthlyGoal);
@@ -416,6 +426,8 @@ export default function App() {
   savingsGoalsRef.current = savingsGoals;
   const debtsRef = useRef(debts);
   debtsRef.current = debts;
+  const recurringBillsRef = useRef(recurringBills);
+  recurringBillsRef.current = recurringBills;
   const workProfileRef = useRef(workProfile);
   workProfileRef.current = workProfile;
   const currencyCodeRef = useRef(currencyCode);
@@ -462,6 +474,24 @@ export default function App() {
       return false;
     }
   });
+
+  const [isPrivacyMode, setIsPrivacyMode] = useState(() => {
+    try {
+      return localStorage.getItem('monthly_income_privacy_mode') === 'true';
+    } catch {
+      return false;
+    }
+  });
+
+  const handleTogglePrivacyMode = () => {
+    setIsPrivacyMode((prev) => {
+      const next = !prev;
+      try {
+        localStorage.setItem('monthly_income_privacy_mode', String(next));
+      } catch {}
+      return next;
+    });
+  };
 
   // Active Navigation Tab: 'incomes' | 'withdrawals'
   const [activeTab, setActiveTab] = useState(() => {
@@ -643,6 +673,7 @@ export default function App() {
       budgetsRef.current = [];
       savingsGoalsRef.current = [];
       debtsRef.current = [];
+      recurringBillsRef.current = [];
       monthlyGoalRef.current = 35000;
       deletedIdsRef.current = new Set();
       dirtyIdsRef.current = new Set();
@@ -657,6 +688,7 @@ export default function App() {
       setBudgets([]);
       setSavingsGoals([]);
       setDebts([]);
+      setRecurringBills([]);
       setMonthlyGoal(35000);
       setIsSyncing(false);
       setIsInitialCloudLoaded(false);
@@ -674,6 +706,7 @@ export default function App() {
     budgetsRef.current = scopedData.budgets;
     savingsGoalsRef.current = scopedData.savingsGoals;
     debtsRef.current = scopedData.debts;
+    recurringBillsRef.current = scopedData.recurringBills;
     workProfileRef.current = currentUser?.workProfile || scopedData.workProfile;
     currencyCodeRef.current = scopedData.currencyCode;
     monthlyGoalRef.current = scopedData.monthlyGoal;
@@ -690,6 +723,7 @@ export default function App() {
     setBudgets(scopedData.budgets);
     setSavingsGoals(scopedData.savingsGoals);
     setDebts(scopedData.debts);
+    setRecurringBills(scopedData.recurringBills);
     setWorkProfile(workProfileRef.current);
     setCurrencyCode(scopedData.currencyCode);
     setMonthlyGoal(scopedData.monthlyGoal);
@@ -737,7 +771,8 @@ export default function App() {
           scopedData.transfers.length > 0 ||
           scopedData.budgets.length > 0 ||
           scopedData.savingsGoals.length > 0 ||
-          scopedData.debts.length > 0;
+          scopedData.debts.length > 0 ||
+          scopedData.recurringBills.length > 0;
         const hasRemoteRecords = Boolean(
           remoteData && (
             (Array.isArray(remoteData.incomes) && remoteData.incomes.length > 0) ||
@@ -746,6 +781,7 @@ export default function App() {
             (Array.isArray(remoteData.wallets) && remoteData.wallets.length > 0) ||
             (Array.isArray(remoteData.savingsGoals) && remoteData.savingsGoals.length > 0) ||
             (Array.isArray(remoteData.debts) && remoteData.debts.length > 0) ||
+            (Array.isArray(remoteData.recurringBills) && remoteData.recurringBills.length > 0) ||
             (Array.isArray(remoteData.budgets) && remoteData.budgets.length > 0)
           )
         );
@@ -765,6 +801,7 @@ export default function App() {
           const nextBudgets = mergeInitialLists(remoteData?.budgets, scopedData.budgets, dirtySet, delSet);
           const nextSavings = mergeInitialLists(remoteData?.savingsGoals, scopedData.savingsGoals, dirtySet, delSet);
           const nextDebts = mergeInitialLists(remoteData?.debts, scopedData.debts, dirtySet, delSet);
+          const nextRecurring = mergeInitialLists(remoteData?.recurringBills, scopedData.recurringBills, dirtySet, delSet);
           const nextProfile = remoteData?.workProfile || workProfileRef.current;
           const nextCurrency = remoteData?.currency || scopedData.currencyCode;
           const nextJobs =
@@ -782,6 +819,7 @@ export default function App() {
           budgetsRef.current = nextBudgets;
           savingsGoalsRef.current = nextSavings;
           debtsRef.current = nextDebts;
+          recurringBillsRef.current = nextRecurring;
           workProfileRef.current = nextProfile;
           currencyCodeRef.current = nextCurrency;
           monthlyGoalRef.current = nextGoal;
@@ -795,6 +833,7 @@ export default function App() {
           setBudgets(nextBudgets);
           setSavingsGoals(nextSavings);
           setDebts(nextDebts);
+          setRecurringBills(nextRecurring);
           setWorkProfile(nextProfile);
           setCurrencyCode(nextCurrency);
           setMonthlyGoal(nextGoal);
@@ -808,6 +847,7 @@ export default function App() {
           saveScopedKey(userId, 'budgets', nextBudgets);
           saveScopedKey(userId, 'savingsGoals', nextSavings);
           saveScopedKey(userId, 'debts', nextDebts);
+          saveScopedKey(userId, 'recurringBills', nextRecurring);
           saveScopedKey(userId, 'workProfile', nextProfile);
           saveScopedKey(userId, 'currencyCode', nextCurrency);
           saveScopedKey(userId, 'goal', String(nextGoal));
@@ -822,6 +862,7 @@ export default function App() {
             budgets: nextBudgets,
             savingsGoals: nextSavings,
             debts: nextDebts,
+            recurringBills: nextRecurring,
             workProfile: nextProfile,
             currency: nextCurrency,
             monthlyGoal: nextGoal
@@ -838,6 +879,7 @@ export default function App() {
             budgets: remoteData.budgets || [],
             savingsGoals: remoteData.savingsGoals || [],
             debts: remoteData.debts || [],
+            recurringBills: remoteData.recurringBills || [],
             workProfile: remoteData.workProfile || workProfileRef.current,
             currency: remoteData.currency || scopedData.currencyCode,
             monthlyGoal: remoteData.monthlyGoal || localGoal
@@ -856,6 +898,7 @@ export default function App() {
               budgets: nextBudgets,
               savingsGoals: nextSavings,
               debts: nextDebts,
+              recurringBills: nextRecurring,
               workProfile: nextProfile,
               currency: nextCurrency,
               monthlyGoal: nextGoal
@@ -910,6 +953,9 @@ export default function App() {
       const nextDebts = Array.isArray(remoteData.debts)
         ? reconcileRemoteList(remoteData.debts, debtsRef.current, dirtySet, delSet)
         : debtsRef.current;
+      const nextRecurring = Array.isArray(remoteData.recurringBills)
+        ? reconcileRemoteList(remoteData.recurringBills, recurringBillsRef.current, dirtySet, delSet)
+        : recurringBillsRef.current;
       const nextProfile = remoteData.workProfile || workProfileRef.current;
       const nextCurrency = remoteData.currency || currencyCodeRef.current;
       const nextGoal = remoteData.monthlyGoal || monthlyGoalRef.current;
@@ -925,6 +971,7 @@ export default function App() {
         budgets: nextBudgets,
         savingsGoals: nextSavings,
         debts: nextDebts,
+        recurringBills: nextRecurring,
         workProfile: nextProfile,
         currency: nextCurrency,
         monthlyGoal: nextGoal
@@ -980,6 +1027,11 @@ export default function App() {
         setDebts(nextDebts);
         saveScopedKey(userId, 'debts', nextDebts);
       }
+      if (Array.isArray(remoteData.recurringBills)) {
+        recurringBillsRef.current = nextRecurring;
+        setRecurringBills(nextRecurring);
+        saveScopedKey(userId, 'recurringBills', nextRecurring);
+      }
       if (remoteData.workProfile) {
         workProfileRef.current = nextProfile;
         setWorkProfile(nextProfile);
@@ -1024,6 +1076,7 @@ export default function App() {
         budgets: budgetsRef.current,
         savingsGoals: savingsGoalsRef.current,
         debts: debtsRef.current,
+        recurringBills: recurringBillsRef.current,
         workProfile: workProfileRef.current,
         monthlyGoal: monthlyGoalRef.current,
         currency: currencyCodeRef.current
@@ -1071,6 +1124,7 @@ export default function App() {
         const nextBudgets = mergeInitialLists(remoteData?.budgets, budgetsRef.current, dirtyIdsRef.current, deletedIdsRef.current);
         const nextSavings = mergeInitialLists(remoteData?.savingsGoals, savingsGoalsRef.current, dirtyIdsRef.current, deletedIdsRef.current);
         const nextDebts = mergeInitialLists(remoteData?.debts, debtsRef.current, dirtyIdsRef.current, deletedIdsRef.current);
+        const nextRecurring = mergeInitialLists(remoteData?.recurringBills, recurringBillsRef.current, dirtyIdsRef.current, deletedIdsRef.current);
         const nextProfile = remoteData?.workProfile || workProfileRef.current;
         const nextCurrency = remoteData?.currency || currencyCodeRef.current;
         const nextJobs =
@@ -1088,6 +1142,7 @@ export default function App() {
         budgetsRef.current = nextBudgets;
         savingsGoalsRef.current = nextSavings;
         debtsRef.current = nextDebts;
+        recurringBillsRef.current = nextRecurring;
         workProfileRef.current = nextProfile;
         currencyCodeRef.current = nextCurrency;
         monthlyGoalRef.current = nextGoal;
@@ -1103,6 +1158,7 @@ export default function App() {
         setBudgets(nextBudgets);
         setSavingsGoals(nextSavings);
         setDebts(nextDebts);
+        setRecurringBills(nextRecurring);
         setWorkProfile(nextProfile);
         setCurrencyCode(nextCurrency);
         setMonthlyGoal(nextGoal);
@@ -1116,6 +1172,7 @@ export default function App() {
         saveScopedKey(userId, 'budgets', nextBudgets);
         saveScopedKey(userId, 'savingsGoals', nextSavings);
         saveScopedKey(userId, 'debts', nextDebts);
+        saveScopedKey(userId, 'recurringBills', nextRecurring);
         saveScopedKey(userId, 'workProfile', nextProfile);
         saveScopedKey(userId, 'currencyCode', nextCurrency);
         saveScopedKey(userId, 'goal', String(nextGoal));
@@ -1130,6 +1187,7 @@ export default function App() {
           budgets: nextBudgets,
           savingsGoals: nextSavings,
           debts: nextDebts,
+          recurringBills: nextRecurring,
           workProfile: nextProfile,
           currency: nextCurrency,
           monthlyGoal: nextGoal
@@ -1688,6 +1746,140 @@ export default function App() {
     showToast(`تم تغيير العملة إلى ${curObj.name} (${curObj.symbol})`, 'success');
   };
 
+  // Total live balance across all wallets
+  const totalWalletsBalance = useMemo(() => {
+    const initTotal = wallets.reduce((s, w) => s + (parseFloat(w.initialBalance) || 0), 0);
+    const incTotal = incomes
+      .filter((i) => i.status === 'received' && i.walletId)
+      .reduce((s, i) => s + (parseFloat(i.amount) || 0), 0);
+    const wthTotal = withdrawals
+      .filter((w) => w.walletId)
+      .reduce((s, w) => s + (parseFloat(w.amount) || 0), 0);
+    return initTotal + incTotal - wthTotal;
+  }, [wallets, incomes, withdrawals]);
+
+  const dueRecurringCount = useMemo(
+    () => recurringBills.filter((r) => r.isActive !== false && r.lastPostedMonth !== selectedMonth).length,
+    [recurringBills, selectedMonth]
+  );
+
+  const postRecurringItems = (itemsToPost) => {
+    if (!itemsToPost || itemsToPost.length === 0) return;
+    const userId = activeUserIdRef.current;
+    let nextIncomes = [...incomesRef.current];
+    let nextWithdrawals = [...withdrawalsRef.current];
+    const postedIds = new Set();
+
+    itemsToPost.forEach((item) => {
+      if (item.lastPostedMonth === selectedMonth) return;
+      const dayStr = String(Math.min(28, Math.max(1, parseInt(item.dayOfMonth, 10) || 1))).padStart(2, '0');
+      const postDate = `${selectedMonth}-${dayStr}`;
+
+      if (item.type === 'income') {
+        const inc = {
+          id: createUniqueId('inc'),
+          jobId: jobsRef.current[0]?.id || 'job-company',
+          walletId: item.walletId || null,
+          title: `${item.title} - ${currentMonthName}`,
+          amount: parseFloat(item.amount) || 0,
+          category: item.categoryOrReason || 'salary',
+          date: postDate,
+          status: 'received',
+          isRecurring: true,
+          client: '',
+          notes: 'ترحيل تلقائي من الفواتير والالتزامات الدورية'
+        };
+        nextIncomes = [inc, ...nextIncomes];
+        dirtyIdsRef.current.add(inc.id);
+      } else {
+        const wth = {
+          id: createUniqueId('wth'),
+          amount: parseFloat(item.amount) || 0,
+          reason: item.categoryOrReason || 'التزامات وأقساط',
+          walletId: item.walletId || null,
+          date: postDate,
+          notes: `فاتورة دورية: ${item.title}`
+        };
+        nextWithdrawals = [wth, ...nextWithdrawals];
+        dirtyIdsRef.current.add(wth.id);
+      }
+      postedIds.add(item.id);
+      dirtyIdsRef.current.add(item.id);
+    });
+
+    if (postedIds.size === 0) return;
+
+    const nextRecurring = recurringBillsRef.current.map((r) =>
+      postedIds.has(r.id) ? { ...r, lastPostedMonth: selectedMonth } : r
+    );
+
+    incomesRef.current = nextIncomes;
+    withdrawalsRef.current = nextWithdrawals;
+    recurringBillsRef.current = nextRecurring;
+    setIncomes(nextIncomes);
+    setWithdrawals(nextWithdrawals);
+    setRecurringBills(nextRecurring);
+
+    saveScopedKey(userId, 'incomes', nextIncomes);
+    saveScopedKey(userId, 'withdrawals', nextWithdrawals);
+    saveScopedKey(userId, 'recurringBills', nextRecurring);
+    persistDirtyIds(userId);
+    syncToAllBackends({
+      incomes: nextIncomes,
+      withdrawals: nextWithdrawals,
+      recurringBills: nextRecurring
+    });
+    showToast(`تم ترحيل ${postedIds.size} معاملة لشهر ${currentMonthName} بنجاح ⚡`, 'success');
+  };
+
+  const handleApplySplitBudget = (limitAmount) => {
+    const existing = budgetsRef.current.find((b) => b.category === '__overall__');
+    const item = {
+      id: existing ? existing.id : createUniqueId('bdg'),
+      category: '__overall__',
+      limit: limitAmount
+    };
+    upsertScopedItem(budgetsRef, setBudgets, 'budgets', 'budgets', item, `تم اعتماد ${limitAmount.toLocaleString('ar-EG')} ${currency.symbol} كميزانية صرف شهرية`);
+  };
+
+  const handleRecordZakatExpense = (zakatAmount) => {
+    const userId = activeUserIdRef.current;
+    const today = new Date().toISOString().split('T')[0];
+    const wth = {
+      id: createUniqueId('wth'),
+      amount: zakatAmount,
+      reason: 'التزامات وأقساط',
+      walletId: walletsRef.current[0]?.id || null,
+      date: today,
+      notes: 'إخراج زكاة المال المستحقة (حاسبة رصيدي)'
+    };
+    const updated = [wth, ...withdrawalsRef.current];
+    dirtyIdsRef.current.add(wth.id);
+    withdrawalsRef.current = updated;
+    setWithdrawals(updated);
+    saveScopedKey(userId, 'withdrawals', updated);
+    persistDirtyIds(userId);
+    syncToAllBackends({ withdrawals: updated }, [wth.id]);
+    showToast('تم تسجيل إخراج الزكاة في سجل المصروفات بنجاح', 'success');
+  };
+
+  const handleCreateInstallmentDebt = (totalPayable, monthlyPayment, months) => {
+    const item = {
+      id: createUniqueId('dbt'),
+      type: 'owed_by_me',
+      title: `تمويل / قسط شهري (${monthlyPayment.toLocaleString('ar-EG')} × ${months} شهر)`,
+      personName: 'جهة التمويل',
+      totalAmount: totalPayable,
+      paidAmount: 0,
+      dueDate: '',
+      isInstallment: true,
+      notes: `قسط شهري تقريبي: ${monthlyPayment.toLocaleString('ar-EG')} ${currency.symbol}`,
+      status: 'active'
+    };
+    upsertScopedItem(debtsRef, setDebts, 'debts', 'debts', item, 'تمت إضافة خطة الأقساط إلى صفحة الديون والأقساط');
+    handleSwitchTab('debts');
+  };
+
   // Logout Handler (Wipes active session & in-memory state cleanly to prevent cross-account leaks)
   const handleLogout = () => {
     setIsAuthModalOpen(false);
@@ -1741,6 +1933,8 @@ export default function App() {
         setBudgets([]);
         setSavingsGoals([]);
         setDebts([]);
+        setRecurringBills([]);
+        recurringBillsRef.current = [];
         setMonthlyGoal(35000);
         setCloudUser(null);
         setCurrentUser(null);
@@ -1786,7 +1980,7 @@ export default function App() {
   }
 
   return (
-    <div className="min-h-screen bg-slate-50 dark:bg-slate-950 text-slate-800 dark:text-slate-100 flex flex-col font-sans transition-colors duration-200">
+    <div className={`min-h-screen bg-slate-50 dark:bg-slate-950 text-slate-800 dark:text-slate-100 flex flex-col font-sans transition-colors duration-200 ${isPrivacyMode ? 'privacy-active' : ''}`}>
       
       {/* Toast Notification Container */}
       <Toast toast={toast} onClose={() => setToast(null)} />
@@ -1808,6 +2002,8 @@ export default function App() {
         setSelectedMonth={setSelectedMonth}
         darkMode={darkMode}
         setDarkMode={setDarkMode}
+        isPrivacyMode={isPrivacyMode}
+        onTogglePrivacyMode={handleTogglePrivacyMode}
         currentUser={currentUser}
         cloudUser={cloudUser}
         isSyncing={isSyncing}
@@ -1838,17 +2034,43 @@ export default function App() {
         canInstallPrompt={!!deferredPrompt}
       />
 
+      {/* Desktop Executive App Shell (Sidebar + Main Workspace) */}
+      <div className="flex-1 flex max-w-[1680px] w-full mx-auto">
+        <Sidebar
+          activeTab={activeTab}
+          onSwitchTab={handleSwitchTab}
+          totalWalletsBalance={totalWalletsBalance}
+          currency={currency}
+          profileConfig={profileConfig}
+          clientsCount={students.length}
+          dueRecurringCount={dueRecurringCount}
+          activeDebtsCount={debts.filter((d) => (parseFloat(d.totalAmount) || 0) > (parseFloat(d.paidAmount) || 0)).length}
+          onOpenStudentsModal={() => setIsStudentsModalOpen(true)}
+          onOpenAuthModal={() => setIsAuthModalOpen(true)}
+          onOpenAddModal={() => {
+            setEditingIncome(null);
+            setInitialJobIdForModal('');
+            setIsIncomeModalOpen(true);
+          }}
+          onOpenAddWithdrawal={() => {
+            setEditingWithdrawal(null);
+            setIsWithdrawalModalOpen(true);
+          }}
+        />
+
       {/* Main Content */}
-      <main className="flex-1 max-w-[1550px] w-full mx-auto px-3 sm:px-6 lg:px-8 xl:px-10 py-5 sm:py-8 animate-fade-in">
+      <main className="flex-1 min-w-0 px-3 sm:px-6 lg:px-8 xl:px-10 py-5 sm:py-8 pb-24 lg:pb-10 animate-fade-in">
         
-        {/* Top Page Navigation Tabs (5 Comprehensive Modules) */}
-        <div className="mb-6 overflow-x-auto pb-1">
+        {/* Mobile/Tablet Compact Navigation Strip (Desktop uses Sidebar) */}
+        <div className="lg:hidden mb-6 overflow-x-auto pb-1">
           <div className="inline-flex min-w-full sm:min-w-0 p-1.5 bg-slate-200/70 dark:bg-slate-900/90 rounded-2xl border border-slate-200/80 dark:border-slate-800 shadow-inner gap-1">
             {[
               { id: 'incomes', label: 'الإيرادات والدخل', icon: Wallet, count: currentMonthIncomes.length, activeCls: 'text-emerald-600 dark:text-emerald-400', badgeCls: 'bg-emerald-100 text-emerald-700 dark:bg-emerald-950/80 dark:text-emerald-300' },
               { id: 'withdrawals', label: 'المسحوبات والميزانية', icon: Coins, count: currentMonthWithdrawals.length, activeCls: 'text-rose-600 dark:text-rose-400', badgeCls: 'bg-rose-100 text-rose-700 dark:bg-rose-950/80 dark:text-rose-300' },
               { id: 'wallets', label: 'المحافظ والأهداف', icon: PiggyBank, count: wallets.length, activeCls: 'text-indigo-600 dark:text-indigo-400', badgeCls: 'bg-indigo-100 text-indigo-700 dark:bg-indigo-950/80 dark:text-indigo-300' },
               { id: 'debts', label: 'الديون والأقساط', icon: Scale, count: debts.filter((d) => (parseFloat(d.totalAmount) || 0) > (parseFloat(d.paidAmount) || 0)).length, activeCls: 'text-amber-600 dark:text-amber-400', badgeCls: 'bg-amber-100 text-amber-700 dark:bg-amber-950/80 dark:text-amber-300' },
+              { id: 'recurring', label: 'الفواتير الدورية', icon: Repeat, count: dueRecurringCount > 0 ? dueRecurringCount : null, activeCls: 'text-teal-600 dark:text-teal-400', badgeCls: 'bg-teal-100 text-teal-700 dark:bg-teal-950/80 dark:text-teal-300' },
+              { id: 'tools', label: 'الحاسبات الذكية', icon: Calculator, count: null, activeCls: 'text-violet-600 dark:text-violet-400', badgeCls: '' },
               { id: 'analytics', label: 'التقارير السنوية', icon: BarChart3, count: null, activeCls: 'text-blue-600 dark:text-blue-400', badgeCls: '' }
             ].map((tab) => {
               const IconComp = tab.icon;
@@ -1858,7 +2080,7 @@ export default function App() {
                   key={tab.id}
                   type="button"
                   onClick={() => handleSwitchTab(tab.id)}
-                  className={`flex-1 sm:flex-initial flex items-center justify-center gap-1.5 px-3 sm:px-4 py-2.5 rounded-xl text-xs sm:text-sm font-bold transition-all active:scale-95 whitespace-nowrap ${
+                  className={`flex-1 sm:flex-initial flex items-center justify-center gap-1.5 px-3 sm:px-4 py-2 rounded-xl text-xs font-bold transition-all active:scale-95 whitespace-nowrap ${
                     isActive
                       ? `bg-white dark:bg-slate-800 ${tab.activeCls} shadow-md shadow-slate-900/5 ring-1 ring-slate-900/5`
                       : 'text-slate-600 dark:text-slate-400 hover:text-slate-900 dark:hover:text-white'
@@ -1905,6 +2127,19 @@ export default function App() {
 
         {activeTab === 'incomes' ? (
           <>
+            {/* Financial Health Score & Quick Services Bar */}
+            <FinancialHealthHero
+              receivedTotal={receivedTotal}
+              totalWithdrawn={totalWithdrawn}
+              monthlyGoal={monthlyGoal}
+              budgets={budgets}
+              withdrawals={currentMonthWithdrawals}
+              savingsGoals={savingsGoals}
+              debts={debts}
+              dueRecurringCount={dueRecurringCount}
+              onNavigateTab={handleSwitchTab}
+            />
+
             {/* KPI Stats Cards */}
             <StatsCards
               receivedTotal={receivedTotal}
@@ -2048,6 +2283,32 @@ export default function App() {
             openConfirm={openConfirm}
             showToast={showToast}
           />
+        ) : activeTab === 'recurring' ? (
+          <RecurringPage
+            recurringBills={recurringBills}
+            wallets={wallets}
+            selectedMonth={selectedMonth}
+            currentMonthName={currentMonthName}
+            currency={currency}
+            onSaveRecurring={(item) => upsertScopedItem(recurringBillsRef, setRecurringBills, 'recurringBills', 'recurringBills', item, 'تم حفظ البند الدوري بنجاح')}
+            onDeleteRecurring={(id) => deleteScopedItem(recurringBillsRef, setRecurringBills, 'recurringBills', 'recurringBills', id, 'تم حذف البند الدوري')}
+            onPostRecurringItem={(item) => postRecurringItems([item])}
+            onPostAllDueRecurring={() =>
+              postRecurringItems(recurringBillsRef.current.filter((r) => r.isActive !== false && r.lastPostedMonth !== selectedMonth))
+            }
+            openConfirm={openConfirm}
+            showToast={showToast}
+          />
+        ) : activeTab === 'tools' ? (
+          <ToolsPage
+            receivedTotal={receivedTotal}
+            totalWalletsBalance={totalWalletsBalance}
+            currency={currency}
+            onApplySplitBudget={handleApplySplitBudget}
+            onRecordZakatExpense={handleRecordZakatExpense}
+            onCreateInstallmentDebt={handleCreateInstallmentDebt}
+            showToast={showToast}
+          />
         ) : (
           <AnalyticsPage
             incomes={incomes}
@@ -2060,6 +2321,34 @@ export default function App() {
         )}
 
       </main>
+      </div>
+
+      {/* Mobile Bottom Navigation Dock */}
+      <nav className="lg:hidden fixed bottom-0 inset-x-0 z-30 bg-white/95 dark:bg-slate-900/95 backdrop-blur-md border-t border-slate-200 dark:border-slate-800 px-2 py-1.5 flex items-center justify-around shadow-2xl">
+        {[
+          { id: 'incomes', label: 'الرئيسية', icon: Wallet },
+          { id: 'withdrawals', label: 'الميزانية', icon: Coins },
+          { id: 'wallets', label: 'المحافظ', icon: PiggyBank },
+          { id: 'tools', label: 'الخدمات', icon: Calculator },
+          { id: 'analytics', label: 'التقارير', icon: BarChart3 }
+        ].map((nav) => {
+          const IconComp = nav.icon;
+          const active = activeTab === nav.id;
+          return (
+            <button
+              key={nav.id}
+              type="button"
+              onClick={() => handleSwitchTab(nav.id)}
+              className={`flex flex-col items-center gap-0.5 px-3 py-1 rounded-xl text-[10px] font-bold transition ${
+                active ? 'text-emerald-600 dark:text-emerald-400' : 'text-slate-500 dark:text-slate-400'
+              }`}
+            >
+              <IconComp className={`w-4 h-4 ${active ? 'scale-110' : ''}`} />
+              <span>{nav.label}</span>
+            </button>
+          );
+        })}
+      </nav>
 
       {/* Modals & Dialogs */}
       <IncomeModal
@@ -2196,6 +2485,7 @@ export default function App() {
         budgets={budgets}
         savingsGoals={savingsGoals}
         debts={debts}
+        recurringBills={recurringBills}
         workProfile={workProfile}
         monthlyGoal={monthlyGoal}
         onImportData={(data) => {
@@ -2251,6 +2541,11 @@ export default function App() {
               setDebts(data.debts);
               saveScopedKey(userId, 'debts', data.debts);
             }
+            if (Array.isArray(data.recurringBills)) {
+              recurringBillsRef.current = data.recurringBills;
+              setRecurringBills(data.recurringBills);
+              saveScopedKey(userId, 'recurringBills', data.recurringBills);
+            }
             if (data.monthlyGoal) {
               monthlyGoalRef.current = data.monthlyGoal;
               setMonthlyGoal(data.monthlyGoal);
@@ -2266,6 +2561,7 @@ export default function App() {
               budgets: data.budgets || budgetsRef.current,
               savingsGoals: data.savingsGoals || savingsGoalsRef.current,
               debts: data.debts || debtsRef.current,
+              recurringBills: data.recurringBills || recurringBillsRef.current,
               monthlyGoal: data.monthlyGoal || monthlyGoalRef.current
             });
           }
@@ -2279,6 +2575,7 @@ export default function App() {
           budgetsRef.current = [];
           savingsGoalsRef.current = [];
           debtsRef.current = [];
+          recurringBillsRef.current = [];
           setIncomes([]);
           setStudents([]);
           setWithdrawals([]);
@@ -2286,6 +2583,7 @@ export default function App() {
           setBudgets([]);
           setSavingsGoals([]);
           setDebts([]);
+          setRecurringBills([]);
           saveScopedKey(userId, 'incomes', []);
           saveScopedKey(userId, 'students', []);
           saveScopedKey(userId, 'withdrawals', []);
@@ -2293,7 +2591,8 @@ export default function App() {
           saveScopedKey(userId, 'budgets', []);
           saveScopedKey(userId, 'savingsGoals', []);
           saveScopedKey(userId, 'debts', []);
-          syncToAllBackends({ incomes: [], students: [], withdrawals: [], transfers: [], budgets: [], savingsGoals: [], debts: [] });
+          saveScopedKey(userId, 'recurringBills', []);
+          syncToAllBackends({ incomes: [], students: [], withdrawals: [], transfers: [], budgets: [], savingsGoals: [], debts: [], recurringBills: [] });
           showToast('تم مسح وتصفير كافة البيانات بنجاح', 'info');
         }}
         currency={currency}
@@ -2310,7 +2609,7 @@ export default function App() {
       />
 
       {/* Footer */}
-      <footer className="border-t border-slate-200 dark:border-slate-800/80 bg-white dark:bg-slate-900/50 py-6 px-4 text-center text-xs text-slate-500 space-y-1.5">
+      <footer className="border-t border-slate-200 dark:border-slate-800/80 bg-white dark:bg-slate-900/50 py-6 pb-24 lg:pb-6 px-4 text-center text-xs text-slate-500 space-y-1.5">
         <p>تطبيق رصيدي للإدارة المالية الشاملة — الدخل، المحافظ، الميزانيات، الأهداف، والعملاء</p>
         <p className="text-[11px] text-slate-400 dark:text-slate-500">
           تم التطوير بواسطة{' '}
