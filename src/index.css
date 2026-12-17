@@ -86,6 +86,17 @@
   }
 }
 
+@keyframes drawerSlideRTL {
+  from {
+    opacity: 0;
+    transform: translateX(100%);
+  }
+  to {
+    opacity: 1;
+    transform: translateX(0);
+  }
+}
+
 .animate-toast-in {
   animation: slideDownFade 0.35s cubic-bezier(0.16, 1, 0.3, 1) forwards;
 }
@@ -100,6 +111,10 @@
 
 .animate-fade-in {
   animation: fadeIn 0.35s ease-out forwards;
+}
+
+.animate-drawer-rtl {
+  animation: drawerSlideRTL 0.28s cubic-bezier(0.16, 1, 0.3, 1) forwards;
 }
 
 .page-enter {
@@ -162,7 +177,8 @@ button, a, input, select, textarea {
   .stagger-3,
   .stagger-4,
   .animate-fade-in,
-  .animate-modal-in {
+  .animate-modal-in,
+  .animate-drawer-rtl {
     animation: none !important;
   }
   .btn-shine::after {

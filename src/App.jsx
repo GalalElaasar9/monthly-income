@@ -575,7 +575,9 @@ export default function App() {
     }
   };
 
-  // Lock background body scroll whenever any modal/popup is open
+  const [isMobileSidebarOpen, setIsMobileSidebarOpen] = useState(false);
+
+  // Lock background body scroll whenever any modal/popup or mobile sidebar is open
   const isAnyModalOpen =
     isIncomeModalOpen ||
     isWithdrawalModalOpen ||
@@ -586,7 +588,8 @@ export default function App() {
     isFirebaseModalOpen ||
     isStudentModalOpen ||
     isJobModalOpen ||
-    isInstallModalOpen;
+    isInstallModalOpen ||
+    isMobileSidebarOpen;
 
   useEffect(() => {
     if (isAnyModalOpen) {
@@ -2028,9 +2031,8 @@ export default function App() {
         cloudUser={cloudUser}
         isSyncing={isSyncing}
         activeTab={activeTab}
-        onSwitchTab={handleSwitchTab}
-        withdrawalsCount={currentMonthWithdrawals.length}
-        incomesCount={currentMonthIncomes.length}
+        isMobileSidebarOpen={isMobileSidebarOpen}
+        onToggleMobileSidebar={() => setIsMobileSidebarOpen((prev) => !prev)}
         onOpenCloudSync={() => {
           if (cloudUser) {
             setIsAuthModalOpen(true);
@@ -2054,7 +2056,7 @@ export default function App() {
         canInstallPrompt={!!deferredPrompt}
       />
 
-      {/* Desktop Executive App Shell (Sidebar + Main Workspace) */}
+      {/* Responsive App Shell (Desktop Sticky Sidebar + Mobile Slide-Out Drawer + Main Workspace) */}
       <div className="flex-1 flex max-w-[1680px] w-full mx-auto">
         <Sidebar
           activeTab={activeTab}
@@ -2076,6 +2078,15 @@ export default function App() {
             setEditingWithdrawal(null);
             setIsWithdrawalModalOpen(true);
           }}
+          isMobileOpen={isMobileSidebarOpen}
+          onCloseMobile={() => setIsMobileSidebarOpen(false)}
+          darkMode={darkMode}
+          setDarkMode={setDarkMode}
+          isPrivacyMode={isPrivacyMode}
+          onTogglePrivacyMode={handleTogglePrivacyMode}
+          onOpenExportModal={() => setIsExportModalOpen(true)}
+          currentUser={currentUser}
+          cloudUser={cloudUser}
         />
 
       {/* Main Content */}

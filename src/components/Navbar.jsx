@@ -12,20 +12,12 @@ import {
   Menu,
   X,
   User,
-  Layers,
   Cloud,
   RefreshCw,
   ArrowDownRight,
   Smartphone,
-  Coins,
-  PiggyBank,
-  Scale,
-  BarChart3,
   Eye,
-  EyeOff,
-  Repeat,
-  Calculator,
-  Users
+  EyeOff
 } from 'lucide-react';
 import { ARABIC_MONTHS } from '../constants';
 
@@ -36,22 +28,18 @@ export default function Navbar({
   setDarkMode,
   isPrivacyMode = false,
   onTogglePrivacyMode,
-  profileConfig,
   currentUser,
   cloudUser,
   isSyncing = false,
   activeTab = 'incomes',
-  onSwitchTab,
-  withdrawalsCount = 0,
-  incomesCount = 0,
   onOpenCloudSync,
   onOpenAuthModal,
   onOpenAddModal,
   onOpenAddWithdrawal,
   onOpenExportModal,
   onOpenInstallModal,
-  onTriggerInstall,
-  canInstallPrompt = false
+  isMobileSidebarOpen = false,
+  onToggleMobileSidebar
 }) {
   const [yearStr, monthStr] = selectedMonth.split('-');
   const year = parseInt(yearStr, 10);
@@ -65,17 +53,12 @@ export default function Navbar({
   const buttonRef = useRef(null);
   const mobileMonthButtonRef = useRef(null);
 
-  // Mobile Hamburger Menu Popover state
-  const [isMobileMenuOpen, setIsMobileMenuOpen] = useState(false);
-  const mobileMenuRef = useRef(null);
-  const mobileMenuButtonRef = useRef(null);
-
   // Sync picker year when selectedMonth changes
   useEffect(() => {
     setPickerYear(year);
   }, [year]);
 
-  // Handle outside click & Esc key for both popovers
+  // Handle outside click & Esc key for calendar popover
   useEffect(() => {
     const handleClickOutside = (e) => {
       // Calendar Popover click outside
@@ -88,22 +71,11 @@ export default function Navbar({
       ) {
         setIsPickerOpen(false);
       }
-
-      // Mobile Menu Popover click outside
-      if (
-        isMobileMenuOpen &&
-        mobileMenuRef.current &&
-        !mobileMenuRef.current.contains(e.target) &&
-        !(mobileMenuButtonRef.current && mobileMenuButtonRef.current.contains(e.target))
-      ) {
-        setIsMobileMenuOpen(false);
-      }
     };
 
     const handleKeyDown = (e) => {
       if (e.key === 'Escape') {
         setIsPickerOpen(false);
-        setIsMobileMenuOpen(false);
       }
     };
 
@@ -113,7 +85,7 @@ export default function Navbar({
       document.removeEventListener('mousedown', handleClickOutside);
       window.removeEventListener('keydown', handleKeyDown);
     };
-  }, [isPickerOpen, isMobileMenuOpen]);
+  }, [isPickerOpen]);
 
   const handleSelectMonth = (chosenYear, chosenMonthIndex) => {
     const formatted = `${chosenYear}-${String(chosenMonthIndex + 1).padStart(2, '0')}`;
@@ -339,6 +311,22 @@ export default function Navbar({
               {cloudUser ? (cloudUser.email?.charAt(0).toUpperCase()) : (currentUser?.avatar || 'ح')}
             </button>
 
+            {/* Tablet Sidebar Drawer Trigger (visible sm..lg where desktop Sidebar is collapsed) */}
+            <button
+              type="button"
+              onClick={onToggleMobileSidebar}
+              aria-expanded={isMobileSidebarOpen}
+              aria-label={isMobileSidebarOpen ? 'إغلاق القائمة الجانبية' : 'فتح القائمة الجانبية'}
+              className={`lg:hidden p-2 sm:p-2.5 rounded-xl border transition-all duration-200 active:scale-95 ${
+                isMobileSidebarOpen
+                  ? 'bg-emerald-50 dark:bg-emerald-950/60 border-emerald-500 text-emerald-700 dark:text-emerald-300 ring-2 ring-emerald-500/30'
+                  : 'bg-slate-100 dark:bg-slate-800 border-slate-200/80 dark:border-slate-700/80 text-slate-700 dark:text-slate-200 hover:bg-slate-200 dark:hover:bg-slate-700'
+              }`}
+              title="القائمة الجانبية"
+            >
+              {isMobileSidebarOpen ? <X className="w-4 h-4" /> : <Menu className="w-4 h-4" />}
+            </button>
+
           </div>
 
           {/* Mobile Actions: Primary CTA + Direct Month Picker + Cloud Sync + Hamburger Menu */}
@@ -395,333 +383,25 @@ export default function Navbar({
               <Cloud className={`w-4 h-4 ${isSyncing ? 'animate-bounce text-emerald-500' : currentUser?.isLocalOnly ? 'text-amber-600 dark:text-amber-400' : 'text-emerald-600 dark:text-emerald-400'}`} />
             </button>
 
-            {/* Hamburger Bars Menu Trigger */}
-            <div className="relative">
-              <button
-                ref={mobileMenuButtonRef}
-                onClick={() => setIsMobileMenuOpen(!isMobileMenuOpen)}
-                className={`p-2 rounded-xl border transition-all duration-200 active:scale-95 ${
-                  isMobileMenuOpen
-                    ? 'bg-emerald-50 dark:bg-emerald-950/60 border-emerald-500 text-emerald-700 dark:text-emerald-300 ring-2 ring-emerald-500/30'
-                    : 'bg-slate-100 dark:bg-slate-800 border-slate-200/80 dark:border-slate-700/80 text-slate-700 dark:text-slate-200 hover:bg-slate-200 dark:hover:bg-slate-700'
-                }`}
-                title="القائمة والخيارات"
-              >
-                {isMobileMenuOpen ? (
-                  <X className="w-4 h-4 text-emerald-600 dark:text-emerald-400" />
-                ) : (
-                  <Menu className="w-4 h-4" />
-                )}
-              </button>
-
-              {/* Mobile Popover Menu Dropdown */}
-              {isMobileMenuOpen && (
-                <div
-                  ref={mobileMenuRef}
-                  className="absolute left-0 mt-2 w-72 sm:w-80 max-w-[calc(100vw-1.5rem)] bg-white dark:bg-slate-900 rounded-3xl border border-slate-200 dark:border-slate-800 shadow-2xl p-3 z-50 animate-in fade-in zoom-in-95 duration-200 space-y-1.5"
-                >
-                  {/* Page Navigation Tabs in Mobile */}
-                  <div className="p-1.5 bg-slate-100 dark:bg-slate-800/80 rounded-2xl grid grid-cols-2 gap-1 mb-2">
-                    <button
-                      type="button"
-                      onClick={() => {
-                        setIsMobileMenuOpen(false);
-                        if (onSwitchTab) onSwitchTab('incomes');
-                      }}
-                      className={`py-2 px-2 rounded-xl text-xs font-bold transition flex items-center justify-center gap-1.5 whitespace-nowrap ${
-                        activeTab === 'incomes'
-                          ? 'bg-white dark:bg-slate-700 text-emerald-600 dark:text-emerald-400 shadow-sm'
-                          : 'text-slate-600 dark:text-slate-400'
-                      }`}
-                    >
-                      <Wallet className="w-3.5 h-3.5 shrink-0" />
-                      <span>الإيرادات</span>
-                    </button>
-
-                    <button
-                      type="button"
-                      onClick={() => {
-                        setIsMobileMenuOpen(false);
-                        if (onSwitchTab) onSwitchTab('withdrawals');
-                      }}
-                      className={`py-2 px-2 rounded-xl text-xs font-bold transition flex items-center justify-center gap-1.5 whitespace-nowrap ${
-                        activeTab === 'withdrawals'
-                          ? 'bg-white dark:bg-slate-700 text-rose-600 dark:text-rose-400 shadow-sm'
-                          : 'text-slate-600 dark:text-slate-400'
-                      }`}
-                    >
-                      <Coins className="w-3.5 h-3.5 text-rose-500 shrink-0" />
-                      <span>المسحوبات</span>
-                    </button>
-
-                    <button
-                      type="button"
-                      onClick={() => {
-                        setIsMobileMenuOpen(false);
-                        if (onSwitchTab) onSwitchTab('wallets');
-                      }}
-                      className={`py-2 px-2 rounded-xl text-xs font-bold transition flex items-center justify-center gap-1.5 whitespace-nowrap ${
-                        activeTab === 'wallets'
-                          ? 'bg-white dark:bg-slate-700 text-indigo-600 dark:text-indigo-400 shadow-sm'
-                          : 'text-slate-600 dark:text-slate-400'
-                      }`}
-                    >
-                      <PiggyBank className="w-3.5 h-3.5 text-indigo-500 shrink-0" />
-                      <span>المحافظ والأهداف</span>
-                    </button>
-
-                    <button
-                      type="button"
-                      onClick={() => {
-                        setIsMobileMenuOpen(false);
-                        if (onSwitchTab) onSwitchTab('debts');
-                      }}
-                      className={`py-2 px-2 rounded-xl text-xs font-bold transition flex items-center justify-center gap-1.5 whitespace-nowrap ${
-                        activeTab === 'debts'
-                          ? 'bg-white dark:bg-slate-700 text-amber-600 dark:text-amber-400 shadow-sm'
-                          : 'text-slate-600 dark:text-slate-400'
-                      }`}
-                    >
-                      <Scale className="w-3.5 h-3.5 text-amber-500 shrink-0" />
-                      <span>الديون والأقساط</span>
-                    </button>
-
-                    <button
-                      type="button"
-                      onClick={() => {
-                        setIsMobileMenuOpen(false);
-                        if (onSwitchTab) onSwitchTab('recurring');
-                      }}
-                      className={`py-2 px-2 rounded-xl text-xs font-bold transition flex items-center justify-center gap-1.5 whitespace-nowrap ${
-                        activeTab === 'recurring'
-                          ? 'bg-white dark:bg-slate-700 text-teal-600 dark:text-teal-400 shadow-sm'
-                          : 'text-slate-600 dark:text-slate-400'
-                      }`}
-                    >
-                      <Repeat className="w-3.5 h-3.5 text-teal-500 shrink-0" />
-                      <span>الدورية</span>
-                    </button>
-
-                    <button
-                      type="button"
-                      onClick={() => {
-                        setIsMobileMenuOpen(false);
-                        if (onSwitchTab) onSwitchTab('tools');
-                      }}
-                      className={`py-2 px-2 rounded-xl text-xs font-bold transition flex items-center justify-center gap-1.5 whitespace-nowrap ${
-                        activeTab === 'tools'
-                          ? 'bg-white dark:bg-slate-700 text-violet-600 dark:text-violet-400 shadow-sm'
-                          : 'text-slate-600 dark:text-slate-400'
-                      }`}
-                    >
-                      <Calculator className="w-3.5 h-3.5 text-violet-500 shrink-0" />
-                      <span>الحاسبات</span>
-                    </button>
-
-                    {profileConfig?.enableClients && (
-                      <button
-                        type="button"
-                        onClick={() => {
-                          setIsMobileMenuOpen(false);
-                          if (onSwitchTab) onSwitchTab('clients');
-                        }}
-                        className={`py-2 px-2 rounded-xl text-xs font-bold transition flex items-center justify-center gap-1.5 whitespace-nowrap ${
-                          activeTab === 'clients'
-                            ? 'bg-white dark:bg-slate-700 text-purple-600 dark:text-purple-400 shadow-sm'
-                            : 'text-slate-600 dark:text-slate-400'
-                        }`}
-                      >
-                        <Users className="w-3.5 h-3.5 text-purple-500 shrink-0" />
-                        <span>{profileConfig?.clientsLabel || 'الاشتراكات'}</span>
-                      </button>
-                    )}
-
-                    <button
-                      type="button"
-                      onClick={() => {
-                        setIsMobileMenuOpen(false);
-                        if (onSwitchTab) onSwitchTab('analytics');
-                      }}
-                      className={`${profileConfig?.enableClients ? '' : 'col-span-2'} py-2 px-2 rounded-xl text-xs font-bold transition flex items-center justify-center gap-1.5 whitespace-nowrap ${
-                        activeTab === 'analytics'
-                          ? 'bg-white dark:bg-slate-700 text-blue-600 dark:text-blue-400 shadow-sm'
-                          : 'text-slate-600 dark:text-slate-400'
-                      }`}
-                    >
-                      <BarChart3 className="w-3.5 h-3.5 text-blue-500 shrink-0" />
-                      <span>التقارير</span>
-                    </button>
-                  </div>
-
-                  {/* Install PWA Item (Hidden across all screens per user request) */}
-                  <button
-                    onClick={() => {
-                      setIsMobileMenuOpen(false);
-                      if (onTriggerInstall && canInstallPrompt) {
-                        onTriggerInstall();
-                      } else if (onOpenInstallModal) {
-                        onOpenInstallModal();
-                      }
-                    }}
-                    className="hidden w-full items-center justify-between p-2.5 rounded-2xl bg-gradient-to-r from-emerald-500/15 via-teal-500/10 to-emerald-500/10 border border-emerald-500/30 text-right transition hover:bg-emerald-500/20 active:scale-[0.98] mb-1"
-                  >
-                    <div className="flex items-center gap-2.5">
-                      <div className="w-8 h-8 rounded-xl bg-gradient-to-tr from-emerald-600 to-teal-500 text-white flex items-center justify-center shadow-md shadow-emerald-500/20 shrink-0">
-                        <Smartphone className="w-4 h-4" />
-                      </div>
-                      <div>
-                        <span className="text-xs font-black text-emerald-800 dark:text-emerald-300 block">
-                          تثبيت التطبيق على الموبايل
-                        </span>
-                        <span className="text-[10px] text-slate-500 dark:text-slate-400 block font-normal">
-                          كـ App بشاشة كاملة وسرعة فائقة ⚡
-                        </span>
-                      </div>
-                    </div>
-                    <span className="text-[10px] font-bold px-2 py-0.5 rounded-full bg-emerald-600 text-white shadow-sm shrink-0">
-                      📲 تثبيت
-                    </span>
-                  </button>
-
-                  {/* Active Month Item (Opens Shared Responsive Calendar Picker) */}
-                  <button
-                    type="button"
-                    onMouseDown={(e) => e.stopPropagation()}
-                    onClick={() => {
-                      setIsMobileMenuOpen(false);
-                      setIsPickerOpen(true);
-                    }}
-                    className="w-full flex items-center justify-between p-2.5 rounded-2xl hover:bg-slate-50 dark:hover:bg-slate-800/80 text-right transition group"
-                  >
-                    <div className="flex items-center gap-2.5">
-                      <div className="w-8 h-8 rounded-xl bg-emerald-50 dark:bg-emerald-950/60 text-emerald-600 dark:text-emerald-400 flex items-center justify-center">
-                        <Calendar className="w-4 h-4" />
-                      </div>
-                      <div>
-                        <span className="text-[11px] text-slate-400 block font-normal">الشهر المعروض:</span>
-                        <span className="text-xs font-bold text-slate-900 dark:text-white">
-                          {ARABIC_MONTHS[monthIndex]} {year}
-                        </span>
-                      </div>
-                    </div>
-                    <span className="text-[10px] font-bold text-emerald-600 dark:text-emerald-400 px-2 py-0.5 rounded-full bg-emerald-50 dark:bg-emerald-950/60">
-                      تغيير
-                    </span>
-                  </button>
-
-                  {/* Privacy Mode Toggle Item */}
-                  {onTogglePrivacyMode && (
-                    <button
-                      type="button"
-                      onClick={() => {
-                        onTogglePrivacyMode();
-                      }}
-                      className="w-full flex items-center justify-between p-2.5 rounded-2xl hover:bg-slate-50 dark:hover:bg-slate-800/80 text-right transition"
-                    >
-                      <div className="flex items-center gap-2.5">
-                        <div className="w-8 h-8 rounded-xl bg-indigo-50 dark:bg-indigo-950/60 text-indigo-600 dark:text-indigo-400 flex items-center justify-center">
-                          {isPrivacyMode ? <EyeOff className="w-4 h-4" /> : <Eye className="w-4 h-4" />}
-                        </div>
-                        <span className="text-xs font-bold text-slate-900 dark:text-white">
-                          {isPrivacyMode ? 'إظهار الأرقام المالية' : 'إخفاء الأرقام (خصوصية)'}
-                        </span>
-                      </div>
-                    </button>
-                  )}
-
-                  {/* Dark Mode Toggle Item */}
-                  <button
-                    onClick={() => {
-                      setDarkMode(!darkMode);
-                    }}
-                    className="w-full flex items-center justify-between p-2.5 rounded-2xl hover:bg-slate-50 dark:hover:bg-slate-800/80 text-right transition"
-                  >
-                    <div className="flex items-center gap-2.5">
-                      <div className="w-8 h-8 rounded-xl bg-amber-50 dark:bg-amber-950/60 text-amber-500 flex items-center justify-center">
-                        {darkMode ? <Sun className="w-4 h-4 text-amber-400" /> : <Moon className="w-4 h-4 text-slate-700" />}
-                      </div>
-                      <span className="text-xs font-bold text-slate-900 dark:text-white">
-                        {darkMode ? 'الوضع الفاتح' : 'الوضع الليلي'}
-                      </span>
-                    </div>
-                    <span className="text-[11px] text-slate-400">
-                      {darkMode ? '☀️' : '🌙'}
-                    </span>
-                  </button>
-
-                  {/* Export Item */}
-                  <button
-                    onClick={() => {
-                      setIsMobileMenuOpen(false);
-                      onOpenExportModal();
-                    }}
-                    className="w-full flex items-center gap-2.5 p-2.5 rounded-2xl hover:bg-slate-50 dark:hover:bg-slate-800/80 text-right transition"
-                  >
-                    <div className="w-8 h-8 rounded-xl bg-blue-50 dark:bg-blue-950/60 text-blue-600 dark:text-blue-400 flex items-center justify-center">
-                      <Download className="w-4 h-4" />
-                    </div>
-                    <span className="text-xs font-bold text-slate-900 dark:text-white">
-                      نسخ احتياطي وتصدير
-                    </span>
-                  </button>
-
-                  {/* Cloud Sync Item (Hidden visually; background realtime sync remains active) */}
-                  <button
-                    onClick={() => {
-                      setIsMobileMenuOpen(false);
-                      onOpenCloudSync();
-                    }}
-                    className="hidden w-full items-center justify-between p-2.5 rounded-2xl hover:bg-slate-50 dark:hover:bg-slate-800/80 text-right transition"
-                  >
-                    <div className="flex items-center gap-2.5">
-                      <div className="w-8 h-8 rounded-xl bg-emerald-50 dark:bg-emerald-950/60 text-emerald-600 dark:text-emerald-400 flex items-center justify-center">
-                        <Cloud className={`w-4 h-4 ${isSyncing ? 'animate-bounce' : ''}`} />
-                      </div>
-                      <div>
-                        <span className="text-xs font-bold text-slate-900 dark:text-white">
-                          المزامنة التلقائية
-                        </span>
-                        <span className="text-[10px] text-emerald-600 dark:text-emerald-400 block font-normal">
-                          {currentUser?.isLocalOnly
-                            ? 'حساب محلي (بدون سحابة)'
-                            : (cloudUser || currentUser?.email ? 'مفعلة وتتزامن لحظياً مع كافة الأجهزة' : 'غير متصل (انقر للربط)')}
-                        </span>
-                      </div>
-                    </div>
-                    <span className={`text-[10px] font-bold px-2 py-0.5 rounded-full ${
-                      currentUser?.isLocalOnly
-                        ? 'bg-amber-100 dark:bg-amber-900/60 text-amber-800 dark:text-amber-200'
-                        : 'bg-emerald-100 dark:bg-emerald-900/60 text-emerald-800 dark:text-emerald-200'
-                    }`}>
-                      {currentUser?.isLocalOnly ? 'محلي' : (isSyncing ? 'جارٍ...' : '🟢 متزامن')}
-                    </span>
-                  </button>
-
-                  {/* Profile & Account Item */}
-                  <button
-                    onClick={() => {
-                      setIsMobileMenuOpen(false);
-                      onOpenAuthModal();
-                    }}
-                    className="w-full flex items-center justify-between p-2.5 rounded-2xl hover:bg-slate-50 dark:hover:bg-slate-800/80 text-right transition border-t border-slate-100 dark:border-slate-800/80 pt-2"
-                  >
-                    <div className="flex items-center gap-2.5 min-w-0 flex-1">
-                      <div className="w-8 h-8 rounded-xl bg-purple-50 dark:bg-purple-950/60 text-purple-600 dark:text-purple-400 font-black text-xs flex items-center justify-center shrink-0">
-                        {cloudUser ? (cloudUser.email?.charAt(0).toUpperCase()) : (currentUser?.avatar || 'ح')}
-                      </div>
-                      <div className="min-w-0 flex-1 text-right">
-                        <span className="text-[11px] text-slate-400 block font-normal">الحساب الشخصي</span>
-                        <span className="text-xs font-bold text-slate-900 dark:text-white truncate block" dir="ltr">
-                          {cloudUser?.email || currentUser?.name || 'حسابي'}
-                        </span>
-                      </div>
-                    </div>
-                    <User className="w-3.5 h-3.5 text-slate-400 shrink-0 mr-1" />
-                  </button>
-
-                </div>
+            {/* Sidebar Drawer Trigger */}
+            <button
+              type="button"
+              onClick={onToggleMobileSidebar}
+              aria-expanded={isMobileSidebarOpen}
+              aria-label={isMobileSidebarOpen ? 'إغلاق القائمة الجانبية' : 'فتح القائمة الجانبية'}
+              className={`p-2 rounded-xl border transition-all duration-200 active:scale-95 ${
+                isMobileSidebarOpen
+                  ? 'bg-emerald-50 dark:bg-emerald-950/60 border-emerald-500 text-emerald-700 dark:text-emerald-300 ring-2 ring-emerald-500/30'
+                  : 'bg-slate-100 dark:bg-slate-800 border-slate-200/80 dark:border-slate-700/80 text-slate-700 dark:text-slate-200 hover:bg-slate-200 dark:hover:bg-slate-700'
+              }`}
+              title="القائمة الجانبية"
+            >
+              {isMobileSidebarOpen ? (
+                <X className="w-4 h-4 text-emerald-600 dark:text-emerald-400" />
+              ) : (
+                <Menu className="w-4 h-4" />
               )}
-            </div>
+            </button>
 
           </div>
 
