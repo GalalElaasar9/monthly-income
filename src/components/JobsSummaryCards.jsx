@@ -29,13 +29,18 @@ export default function JobsSummaryCards({
   const clientsLabel = profileConfig?.clientsLabel || 'العملاء والمشتركين';
   const clientSingular = profileConfig?.clientSingular || 'عميل';
   const enableClients = Boolean(profileConfig?.enableClients);
+  const isTeacherProfile = profileConfig?.id === 'teacher';
 
-  // Hide client/student-type job card when user profile doesn't use clients AND there are no client records
+  // Hide irrelevant domain cards (students/centers) when profile does not match
   const relevantJobs = jobs.filter((job) => {
-    if (job.type !== 'students') return true;
-    if (enableClients) return true;
-    if (students.length > 0) return true;
-    return currentMonthIncomes.some((inc) => inc.jobId === job.id || inc.studentId);
+    const hasActivity = currentMonthIncomes.some((inc) => inc.jobId === job.id || (job.type === 'students' && inc.studentId));
+    if (job.type === 'students') {
+      return enableClients || students.length > 0 || hasActivity;
+    }
+    if (job.category === 'center' && !isTeacherProfile && !hasActivity) {
+      return false;
+    }
+    return true;
   });
 
   // Compute total for each job in the selected month
@@ -173,7 +178,7 @@ export default function JobsSummaryCards({
             className="flex-none sm:flex-initial flex items-center justify-center gap-1 px-3 py-2 sm:py-1.5 rounded-xl border border-slate-200 dark:border-slate-700 hover:bg-slate-100 dark:hover:bg-slate-800 text-xs font-medium text-slate-700 dark:text-slate-200 transition active:scale-95"
           >
             <Plus className="w-3.5 h-3.5" />
-            <span>إضافة جهة</span>
+            <span>{profileConfig?.id === 'business' ? 'إضافة قناة' : profileConfig?.id === 'teacher' ? 'إضافة جهة' : 'إضافة مصدر'}</span>
           </button>
         </div>
       </div>
@@ -263,7 +268,7 @@ export default function JobsSummaryCards({
                       />
                     </div>
 
-                    {(job.grade1Total > 0 || job.grade2Total > 0) && (
+                    {(isTeacherProfile && (job.grade1Total > 0 || job.grade2Total > 0)) && (
                       <div className="grid grid-cols-2 gap-1.5 pt-2 border-t border-purple-100 dark:border-purple-900/50 text-[11px]">
                         <div className="bg-purple-50/70 dark:bg-purple-950/40 p-1.5 rounded-lg text-center">
                           <span className="text-slate-400 block text-[10px]">أولى ثانوي</span>

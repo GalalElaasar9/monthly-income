@@ -145,7 +145,7 @@ export default function IncomeTable({
           <Search className="w-4 h-4 absolute right-3.5 top-1/2 -translate-y-1/2 text-slate-400 pointer-events-none" />
           <input
             type="text"
-            placeholder="ابحث بالاسم، الطالب، جهة العمل، الملاحظات..."
+            placeholder={profileConfig?.kpi?.searchPlaceholder || 'ابحث بالاسم، المصدر، الملاحظات...'}
             value={searchQuery}
             onChange={(e) => setSearchQuery(e.target.value)}
             className="w-full pl-4 pr-10 py-2.5 sm:py-2.5 rounded-xl bg-slate-50 dark:bg-slate-800/80 border border-slate-200 dark:border-slate-700/80 text-xs sm:text-sm text-slate-800 dark:text-slate-100 placeholder-slate-400 outline-none focus:ring-2 focus:ring-emerald-500 transition"

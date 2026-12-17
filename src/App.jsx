@@ -39,6 +39,7 @@ import {
   INITIAL_DATA,
   DEFAULT_JOBS,
   DEFAULT_WALLETS,
+  BUILTIN_JOB_IDS,
   INITIAL_STUDENTS,
   DEFAULT_CURRENCY,
   CURRENCIES,
@@ -112,12 +113,13 @@ const safeParseArray = (raw, fallback = []) => {
 };
 
 const loadScopedUserData = (userId) => {
+  const defaultPersonalJobs = getProfileConfig('personal').defaultJobs;
   if (!userId) {
     return {
       incomes: [],
       students: [],
       withdrawals: [],
-      jobs: DEFAULT_JOBS,
+      jobs: defaultPersonalJobs,
       wallets: DEFAULT_WALLETS,
       transfers: [],
       budgets: [],
@@ -146,14 +148,14 @@ const loadScopedUserData = (userId) => {
         const legacyIncomes = safeParseArray(legacyIncomesRaw, []).filter((i) => i && !LEGACY_DUMMY_INCOME_IDS.has(i.id));
         const legacyStudents = safeParseArray(localStorage.getItem('monthly_income_students'), []).filter((s) => s && !LEGACY_DUMMY_STUDENT_IDS.has(s.id));
         const legacyWithdrawals = safeParseArray(localStorage.getItem('monthly_income_withdrawals'), []);
-        const legacyJobs = safeParseArray(localStorage.getItem('monthly_income_jobs'), DEFAULT_JOBS);
+        const legacyJobs = safeParseArray(localStorage.getItem('monthly_income_jobs'), defaultPersonalJobs);
         const legacyGoalRaw = localStorage.getItem('monthly_income_goal');
         const legacyGoal = legacyGoalRaw !== null && !isNaN(parseFloat(legacyGoalRaw)) ? parseFloat(legacyGoalRaw) : 35000;
 
         localStorage.setItem(getScopedKey(userId, 'incomes'), JSON.stringify(legacyIncomes));
         localStorage.setItem(getScopedKey(userId, 'students'), JSON.stringify(legacyStudents));
         localStorage.setItem(getScopedKey(userId, 'withdrawals'), JSON.stringify(legacyWithdrawals));
-        localStorage.setItem(getScopedKey(userId, 'jobs'), JSON.stringify(legacyJobs.length > 0 ? legacyJobs : DEFAULT_JOBS));
+        localStorage.setItem(getScopedKey(userId, 'jobs'), JSON.stringify(legacyJobs.length > 0 ? legacyJobs : defaultPersonalJobs));
         localStorage.setItem(getScopedKey(userId, 'goal'), String(legacyGoal));
         archiveAndClearLegacyGlobalDataKeys(savedUserEmail);
         migratedFromLegacy = true;
@@ -170,8 +172,11 @@ const loadScopedUserData = (userId) => {
   const students = safeParseArray(localStorage.getItem(getScopedKey(userId, 'students')), [])
     .filter((s) => s && !LEGACY_DUMMY_STUDENT_IDS.has(s.id));
   const withdrawals = safeParseArray(localStorage.getItem(getScopedKey(userId, 'withdrawals')), []);
-  const parsedJobs = safeParseArray(localStorage.getItem(getScopedKey(userId, 'jobs')), DEFAULT_JOBS);
-  const jobs = parsedJobs.length > 0 ? parsedJobs : DEFAULT_JOBS;
+  const savedProfile = localStorage.getItem(getScopedKey(userId, 'workProfile'));
+  const workProfile = savedProfile || (students.length > 0 ? 'teacher' : 'personal');
+  const profileDefaultJobs = getProfileConfig(workProfile).defaultJobs;
+  const parsedJobs = safeParseArray(localStorage.getItem(getScopedKey(userId, 'jobs')), profileDefaultJobs);
+  const jobs = parsedJobs.length > 0 ? parsedJobs : profileDefaultJobs;
   const parsedWallets = safeParseArray(localStorage.getItem(getScopedKey(userId, 'wallets')), DEFAULT_WALLETS);
   const wallets = parsedWallets.length > 0 ? parsedWallets : DEFAULT_WALLETS;
   const transfers = safeParseArray(localStorage.getItem(getScopedKey(userId, 'transfers')), []);
@@ -179,8 +184,6 @@ const loadScopedUserData = (userId) => {
   const savingsGoals = safeParseArray(localStorage.getItem(getScopedKey(userId, 'savingsGoals')), []);
   const debts = safeParseArray(localStorage.getItem(getScopedKey(userId, 'debts')), []);
   const recurringBills = safeParseArray(localStorage.getItem(getScopedKey(userId, 'recurringBills')), []);
-  const savedProfile = localStorage.getItem(getScopedKey(userId, 'workProfile'));
-  const workProfile = savedProfile || (students.length > 0 ? 'teacher' : 'personal');
   const currencyCode = localStorage.getItem(getScopedKey(userId, 'currencyCode')) || DEFAULT_CURRENCY.code;
   const savedGoalRaw = localStorage.getItem(getScopedKey(userId, 'goal'));
   const monthlyGoal = savedGoalRaw !== null && !isNaN(parseFloat(savedGoalRaw)) ? parseFloat(savedGoalRaw) : 35000;
@@ -591,17 +594,66 @@ export default function App() {
     isInstallModalOpen ||
     isMobileSidebarOpen;
 
+  // Lock background scroll WITHOUT setting overflow:hidden on body (which breaks sticky Navbar & Sidebar!)
   useEffect(() => {
-    if (isAnyModalOpen) {
-      document.body.style.overflow = 'hidden';
-      document.documentElement.style.overflow = 'hidden';
-    } else {
-      document.body.style.overflow = '';
-      document.documentElement.style.overflow = '';
-    }
+    if (!isAnyModalOpen) return;
+
+    const lockedScrollY = window.scrollY;
+    const lockedScrollX = window.scrollX;
+
+    const findScrollableInOverlay = (target) => {
+      let el = target instanceof Element ? target : null;
+      while (el && el !== document.body && el !== document.documentElement) {
+        const inOverlay = el.closest('[role="dialog"], [data-scroll-allow="true"]');
+        if (!inOverlay) break;
+        const style = window.getComputedStyle(el);
+        const canScrollY =
+          (style.overflowY === 'auto' || style.overflowY === 'scroll') &&
+          el.scrollHeight > el.clientHeight;
+        if (canScrollY) return el;
+        el = el.parentElement;
+      }
+      return null;
+    };
+
+    const handleWheel = (e) => {
+      if (!findScrollableInOverlay(e.target)) {
+        e.preventDefault();
+      }
+    };
+
+    const handleTouchMove = (e) => {
+      if (!findScrollableInOverlay(e.target)) {
+        e.preventDefault();
+      }
+    };
+
+    const handleWindowScroll = () => {
+      if (window.scrollY !== lockedScrollY || window.scrollX !== lockedScrollX) {
+        window.scrollTo(lockedScrollX, lockedScrollY);
+      }
+    };
+
+    const handleKeyDownScroll = (e) => {
+      const scrollKeys = ['ArrowUp', 'ArrowDown', 'PageUp', 'PageDown', 'Home', 'End', ' '];
+      if (!scrollKeys.includes(e.key)) return;
+      const tag = e.target?.tagName;
+      if (tag === 'INPUT' || tag === 'TEXTAREA' || tag === 'SELECT' || e.target?.isContentEditable) return;
+      if (!findScrollableInOverlay(e.target)) {
+        e.preventDefault();
+      }
+    };
+
+    window.addEventListener('wheel', handleWheel, { passive: false });
+    window.addEventListener('touchmove', handleTouchMove, { passive: false });
+    window.addEventListener('scroll', handleWindowScroll, { passive: true });
+    window.addEventListener('keydown', handleKeyDownScroll);
+
     return () => {
-      document.body.style.overflow = '';
-      document.documentElement.style.overflow = '';
+      window.removeEventListener('wheel', handleWheel);
+      window.removeEventListener('touchmove', handleTouchMove);
+      window.removeEventListener('scroll', handleWindowScroll);
+      window.removeEventListener('keydown', handleKeyDownScroll);
     };
   }, [isAnyModalOpen]);
 
@@ -1479,10 +1531,10 @@ export default function App() {
     saveScopedKey(userId, 'deletedIds', Array.from(deletedIdsRef.current).slice(-500));
     persistDirtyIds(userId);
     syncToAllBackends({ students: updated });
-    showToast('تم حذف الطالب بنجاح', 'info');
+    showToast(`تم حذف ${profileConfig.clientSingular} بنجاح`, 'info');
   };
 
-  // Fast One-Click Student Payment Recording (Idempotent: prevents double-tap duplicates)
+  // Fast One-Click Client/Student Payment Recording (Idempotent: prevents double-tap duplicates)
   const handleRecordStudentPayment = (student) => {
     const userId = activeUserIdRef.current;
     const normSelected = normalizeDateString(selectedMonth);
@@ -1493,7 +1545,7 @@ export default function App() {
         normalizeDateString(inc.date).startsWith(normSelected)
     );
     if (alreadyPaid) {
-      showToast(`تم تسجيل سداد اشتراك الطالب "${student.name}" لهذا الشهر بالفعل.`, 'info');
+      showToast(`تم تسجيل سداد اشتراك ${profileConfig.clientSingular} "${student.name}" لهذا الشهر بالفعل.`, 'info');
       return false;
     }
 
@@ -1502,14 +1554,14 @@ export default function App() {
       jobId: 'job-online',
       studentId: student.id,
       studentName: student.name,
-      title: `اشتراك شهر ${currentMonthName} - الطالب ${student.name}`,
+      title: `اشتراك شهر ${currentMonthName} - ${student.name}`,
       amount: student.monthlyFee,
       category: 'students',
       date: `${selectedMonth}-01`,
       status: 'received',
       isRecurring: false,
       client: student.name,
-      notes: `تم السداد لمرحلة ${student.grade}`
+      notes: `${profileConfig.groupLabel}: ${student.grade}`
     };
 
     const updated = [newIncome, ...incomesRef.current];
@@ -1730,22 +1782,23 @@ export default function App() {
       handleSwitchTab('incomes');
     }
 
-    const patch = { workProfile: nextProfile };
-    if (incomesRef.current.length === 0 && studentsRef.current.length === 0 && withdrawalsRef.current.length === 0) {
-      const nextJobs = nextConfig.defaultJobs;
-      jobsRef.current = nextJobs;
-      setJobs(nextJobs);
-      saveScopedKey(userId, 'jobs', nextJobs);
-      patch.jobs = nextJobs;
-    }
+    // Replace built-in template jobs with the chosen profile's tailored sources, while keeping custom user-created jobs
+    const builtinSet = new Set(BUILTIN_JOB_IDS);
+    const customJobs = (jobsRef.current || []).filter((j) => j && !builtinSet.has(j.id));
+    const nextJobs = [...nextConfig.defaultJobs, ...customJobs];
+    jobsRef.current = nextJobs;
+    setJobs(nextJobs);
+    saveScopedKey(userId, 'jobs', nextJobs);
 
-    syncToAllBackends(patch);
-    showToast(`تم تخصيص الواجهة لوضع: ${nextConfig.label}`, 'success');
+    syncToAllBackends({ workProfile: nextProfile, jobs: nextJobs });
+    showToast(`تم تخصيص لوحة التحكم لوضع: ${nextConfig.label}`, 'success');
   };
 
   const handleApplyProfileTemplates = (targetProfile) => {
     const userId = activeUserIdRef.current;
-    const nextJobs = getProfileConfig(targetProfile).defaultJobs;
+    const builtinSet = new Set(BUILTIN_JOB_IDS);
+    const customJobs = (jobsRef.current || []).filter((j) => j && !builtinSet.has(j.id));
+    const nextJobs = [...getProfileConfig(targetProfile).defaultJobs, ...customJobs];
     jobsRef.current = nextJobs;
     setJobs(nextJobs);
     saveScopedKey(userId, 'jobs', nextJobs);
@@ -2191,6 +2244,8 @@ export default function App() {
               savingsGoals={savingsGoals}
               debts={debts}
               dueRecurringCount={dueRecurringCount}
+              clientsCount={students.length}
+              profileConfig={profileConfig}
               onNavigateTab={handleSwitchTab}
             />
 
@@ -2212,6 +2267,7 @@ export default function App() {
               currency={currency}
               categoryBreakdown={categoryBreakdown}
               itemCount={itemCount}
+              profileConfig={profileConfig}
             />
 
             {/* Specialized Income Sources Cards */}
@@ -2257,7 +2313,7 @@ export default function App() {
             <div className="flex items-center justify-between mb-4">
               <div>
                 <h2 className="text-lg font-bold text-slate-900 dark:text-white">
-                  سجل مدفوعات وإيرادات شهر {currentMonthName}
+                  {profileConfig.kpi?.tableTitle || 'سجل مدفوعات وإيرادات'} ({currentMonthName})
                 </h2>
                 <p className="text-xs text-slate-500 dark:text-slate-400">
                   {profileConfig.sourcesSubtitle}
@@ -2477,6 +2533,7 @@ export default function App() {
         onClose={() => setIsJobModalOpen(false)}
         onSaveJob={handleSaveJob}
         editingJob={editingJob}
+        profileConfig={profileConfig}
         currency={currency}
         showToast={showToast}
       />

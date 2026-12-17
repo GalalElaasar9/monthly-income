@@ -101,6 +101,15 @@ export const WALLET_TYPES = [
 
 export const GOAL_COLORS = ['#10b981', '#3b82f6', '#8b5cf6', '#f59e0b', '#ec4899', '#06b6d4'];
 
+export const BUILTIN_JOB_IDS = [
+  'job-company',
+  'job-center',
+  'job-online',
+  'job-private',
+  'job-bonus',
+  'job-invest'
+];
+
 export const USER_PROFILES = {
   personal: {
     id: 'personal',
@@ -115,6 +124,22 @@ export const USER_PROFILES = {
     clientsLabel: 'الاشتراكات والعملاء',
     clientSingular: 'عميل',
     groupLabel: 'الباقة / الفئة',
+    kpi: {
+      netTitle: 'صافي الرصيد المتبقي',
+      netSub: 'الدخل المحصل ناقص إجمالي المبالغ المسحوبة',
+      expensesTitle: 'إجمالي المصروفات والسحوبات',
+      expensesSub: 'المبالغ الشخصية والمصروفات التي تم سحبها هذا الشهر',
+      expenseBtn: 'تسجيل مصروف',
+      receivedTitle: 'الدخل المحصل',
+      pendingTitle: 'مستحقات متوقعة',
+      totalTitle: 'المجموع الكلي',
+      goalTitle: 'الهدف الشهري',
+      tableTitle: 'سجل الدخل والمعاملات',
+      jobModalSubtitle: 'إضافة مصدر دخل شخصي جديد (راتب، استثمار، دخل إضافي)',
+      jobTitlePlaceholder: 'مثال: عوائد استثمار، مشروع جانبي، راتب إضافي...',
+      jobDescPlaceholder: 'مثال: دخل شهري ثابت أو عائد متغير',
+      searchPlaceholder: 'ابحث في البيان، المصدر، أو الملاحظات...'
+    },
     groupPresets: [
       { label: 'باقة شهرية', defaultFee: 500 },
       { label: 'مشروع / خدمة', defaultFee: 1500 },
@@ -139,6 +164,22 @@ export const USER_PROFILES = {
     clientsLabel: 'جهات ومشتركين',
     clientSingular: 'جهة',
     groupLabel: 'التصنيف',
+    kpi: {
+      netTitle: 'صافي المتبقي من الراتب',
+      netSub: 'الراتب والحوافز المحصلة ناقص المصروفات والالتزامات',
+      expensesTitle: 'المصروفات والفواتير',
+      expensesSub: 'إجمالي المصروفات والأقساط المسددة خلال هذا الشهر',
+      expenseBtn: 'تسجيل مصروف',
+      receivedTitle: 'الراتب والحوافز المستلمة',
+      pendingTitle: 'حوافز ومستحقات منتظرة',
+      totalTitle: 'إجمالي الدخل الشهري',
+      goalTitle: 'هدف الدخل / الادخار',
+      tableTitle: 'سجل الراتب والحوافز الشهرية',
+      jobModalSubtitle: 'إضافة جهة عمل ثانية، حوافز، أو مصدر دخل إضافي',
+      jobTitlePlaceholder: 'مثال: شركة التقنية، مكافآت سنوية، عمل جزئي...',
+      jobDescPlaceholder: 'مثال: راتب ثابت، أوفر تايم، أو عمل مسائي',
+      searchPlaceholder: 'ابحث باسم الراتب، المكافأة، جهة العمل...'
+    },
     groupPresets: [
       { label: 'استشارة جانبية', defaultFee: 500 },
       { label: 'عمل إضافي', defaultFee: 1000 }
@@ -162,6 +203,22 @@ export const USER_PROFILES = {
     clientsLabel: 'العملاء والعقود',
     clientSingular: 'عميل',
     groupLabel: 'نوع التعاقد',
+    kpi: {
+      netTitle: 'صافي أرباح العمل الحر',
+      netSub: 'الدفعات المقبوضة من العملاء ناقص مصاريف التشغيل والسحب',
+      expensesTitle: 'مصاريف العمل والسحوبات',
+      expensesSub: 'اشتراكات الأدوات، التسويق، والسحوبات الشخصية',
+      expenseBtn: 'تسجيل مصروف',
+      receivedTitle: 'دفعات مقبوضة',
+      pendingTitle: 'فواتير ومشاريع معلقة',
+      totalTitle: 'إجمالي تعاقدات الشهر',
+      goalTitle: 'الهدف الشهري للمستقل',
+      tableTitle: 'سجل المشاريع وفواتير العملاء',
+      jobModalSubtitle: 'إضافة قناة عمل حر جديدة (منصة، عميل مباشر، استشارات)',
+      jobTitlePlaceholder: 'مثال: مشاريع تصميم، منصة مستقل، عقد استشاري...',
+      jobDescPlaceholder: 'مثال: تطوير مواقع وتطبيقات أو باقات شهرية',
+      searchPlaceholder: 'ابحث باسم المشروع، العميل، أو المنصة...'
+    },
     groupPresets: [
       { label: 'عقد شهري (Retainer)', defaultFee: 3000 },
       { label: 'مشروع متكامل', defaultFee: 5000 },
@@ -178,7 +235,7 @@ export const USER_PROFILES = {
     label: 'صاحب مشروع / نشاط تجاري',
     dashboardBadge: 'إدارة النشاط التجاري',
     heroSubtitle: 'متابعة المبيعات، باقات المشتركين، ومصاريف التشغيل وصافي الربح',
-    sourcesTitle: 'المبيعات وقنوات الإيراد',
+    sourcesTitle: 'قنوات المبيعات والإيرادات',
     sourcesSubtitle: 'المبيعات المباشرة، اشتراكات العملاء، والخدمات والعقود',
     shortDesc: 'مبيعات، باقات مشتركين، مصاريف تشغيل، وصافي ربح',
     defaultRole: 'صاحب مشروع',
@@ -186,6 +243,22 @@ export const USER_PROFILES = {
     clientsLabel: 'العملاء والمشتركين',
     clientSingular: 'عميل',
     groupLabel: 'الباقة / الفئة',
+    kpi: {
+      netTitle: 'صافي ربح النشاط المتبقي',
+      netSub: 'إجمالي المبيعات المحصلة ناقص مصاريف التشغيل والمسحوبات',
+      expensesTitle: 'مصاريف التشغيل والمسحوبات',
+      expensesSub: 'الإيجار، المشتريات، الرواتب، والتكاليف التشغيلية هذا الشهر',
+      expenseBtn: 'مصروف تشغيل',
+      receivedTitle: 'مبيعات وإيرادات محصلة',
+      pendingTitle: 'فواتير آجلة ومستحقات',
+      totalTitle: 'إجمالي مبيعات الشهر',
+      goalTitle: 'هدف المبيعات الشهري',
+      tableTitle: 'دفتر المبيعات والتحصيلات',
+      jobModalSubtitle: 'إضافة قناة بيع أو فرع أو خط إيراد جديد لمشروعك',
+      jobTitlePlaceholder: 'مثال: المتجر الإلكتروني، فرع المعادي، عقود الشركات...',
+      jobDescPlaceholder: 'مثال: مبيعات التجزئة أو باقات الاشتراك الشهرية',
+      searchPlaceholder: 'ابحث باسم الفاتورة، العميل، أو قناة البيع...'
+    },
     groupPresets: [
       { label: 'باقة أساسية', defaultFee: 500 },
       { label: 'باقة احترافية', defaultFee: 1200 },
@@ -211,6 +284,22 @@ export const USER_PROFILES = {
     clientsLabel: 'الطلاب والاشتراكات',
     clientSingular: 'طالب',
     groupLabel: 'المرحلة الدراسية',
+    kpi: {
+      netTitle: 'صافي الرصيد المتبقي',
+      netSub: 'الدخل المحصل ناقص إجمالي المبالغ المسحوبة',
+      expensesTitle: 'إجمالي المسحوبات والمصروفات',
+      expensesSub: 'المبالغ الشخصية والمصروفات التي تم سحبها هذا الشهر',
+      expenseBtn: 'تسجيل سحب',
+      receivedTitle: 'مستحقات محصلة',
+      pendingTitle: 'مستحقات معلقة',
+      totalTitle: 'المجموع الكلي',
+      goalTitle: 'الهدف الشهري',
+      tableTitle: 'سجل مدفوعات التدريس والاشتراكات',
+      jobModalSubtitle: 'إضافة مصدر دخل جديد (مثل سنتر، مدرسة، منصة تدريس)',
+      jobTitlePlaceholder: 'مثال: سنتر الأمل، مدرسة النور، دروس أونلاين...',
+      jobDescPlaceholder: 'مثال: دوام جزئي مسائي يومين في الأسبوع',
+      searchPlaceholder: 'ابحث بالاسم، الطالب، السنتر، الملاحظات...'
+    },
     groupPresets: [
       { label: 'أولى ثانوي', defaultFee: 250 },
       { label: 'تانية ثانوي', defaultFee: 300 },

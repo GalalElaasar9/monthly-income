@@ -28,8 +28,10 @@ export default function StatsCards({
   onOpenGoalModal,
   currency,
   categoryBreakdown,
-  itemCount
+  itemCount,
+  profileConfig
 }) {
+  const kpi = profileConfig?.kpi || {};
   const goalPercentage = monthlyGoal > 0 ? Math.min(Math.round((receivedTotal / monthlyGoal) * 100), 100) : 0;
   const rawGoalPercentage = monthlyGoal > 0 ? Math.round((receivedTotal / monthlyGoal) * 100) : 0;
 
@@ -61,7 +63,7 @@ export default function StatsCards({
                 <Coins className="w-4 h-4" />
               </div>
               <span className="text-xs sm:text-sm font-bold text-emerald-100 truncate">
-                صافي الرصيد المتبقي
+                {kpi.netTitle || 'صافي الرصيد المتبقي'}
               </span>
             </div>
 
@@ -72,7 +74,7 @@ export default function StatsCards({
 
           <div className="space-y-1 relative">
             <p className="text-[11px] sm:text-xs text-slate-300/80">
-              الدخل المحصل ناقص إجمالي المبالغ المسحوبة
+              {kpi.netSub || 'الدخل المحصل ناقص إجمالي المبالغ المسحوبة'}
             </p>
             <div className="flex items-baseline gap-2 flex-wrap">
               <span className={`text-2xl sm:text-4xl font-black tracking-tight sensitive-amount tabular-nums ${
@@ -100,7 +102,7 @@ export default function StatsCards({
                 <ArrowDownRight className="w-4 h-4" />
               </div>
               <span className="text-xs sm:text-sm font-bold text-rose-900 dark:text-rose-200 truncate">
-                إجمالي المسحوبات
+                {kpi.expensesTitle || 'إجمالي المسحوبات'}
               </span>
             </div>
 
@@ -109,13 +111,13 @@ export default function StatsCards({
               className="flex items-center gap-1 bg-gradient-to-r from-rose-600 to-rose-500 hover:from-rose-500 hover:to-rose-400 text-white font-bold text-xs px-2.5 sm:px-3 py-1.5 rounded-xl shadow-md shadow-rose-500/20 transition active:scale-95 shrink-0 whitespace-nowrap"
             >
               <Plus className="w-3.5 h-3.5" />
-              <span>تسجيل سحب</span>
+              <span>{kpi.expenseBtn || 'تسجيل سحب'}</span>
             </button>
           </div>
 
           <div className="space-y-1">
             <p className="text-[11px] sm:text-xs text-slate-500 dark:text-slate-400">
-              المبالغ الشخصية والمصروفات التي تم سحبها هذا الشهر
+              {kpi.expensesSub || 'المبالغ الشخصية والمصروفات التي تم سحبها هذا الشهر'}
             </p>
             <div className="flex items-baseline gap-2 flex-wrap">
               <span className="text-2xl sm:text-4xl font-black text-slate-900 dark:text-white tracking-tight sensitive-amount tabular-nums">
@@ -159,7 +161,7 @@ export default function StatsCards({
           </div>
           
           <div className="space-y-0.5 sm:space-y-1">
-            <p className="text-[10px] sm:text-xs text-slate-500 dark:text-slate-400 truncate">الدخل المحصل</p>
+            <p className="text-[10px] sm:text-xs text-slate-500 dark:text-slate-400 truncate">{kpi.receivedTitle || 'الدخل المحصل'}</p>
             <div className="flex items-baseline gap-1 flex-wrap">
               <span className="text-lg sm:text-3xl font-black text-slate-900 dark:text-white tracking-tight sensitive-amount tabular-nums">
                 {receivedTotal.toLocaleString('ar-EG')}
@@ -189,7 +191,7 @@ export default function StatsCards({
           </div>
 
           <div className="space-y-0.5 sm:space-y-1">
-            <p className="text-[10px] sm:text-xs text-slate-500 dark:text-slate-400 truncate">مستحقات متوقعة</p>
+            <p className="text-[10px] sm:text-xs text-slate-500 dark:text-slate-400 truncate">{kpi.pendingTitle || 'مستحقات متوقعة'}</p>
             <div className="flex items-baseline gap-1 flex-wrap">
               <span className="text-lg sm:text-3xl font-black text-slate-900 dark:text-white tracking-tight sensitive-amount tabular-nums">
                 {pendingTotal.toLocaleString('ar-EG')}
@@ -219,7 +221,7 @@ export default function StatsCards({
           </div>
 
           <div className="space-y-0.5 sm:space-y-1">
-            <p className="text-[10px] sm:text-xs text-slate-500 dark:text-slate-400 truncate">المجموع الكلي</p>
+            <p className="text-[10px] sm:text-xs text-slate-500 dark:text-slate-400 truncate">{kpi.totalTitle || 'المجموع الكلي'}</p>
             <div className="flex items-baseline gap-1 flex-wrap">
               <span className="text-lg sm:text-3xl font-black text-slate-900 dark:text-white tracking-tight sensitive-amount tabular-nums">
                 {overallTotal.toLocaleString('ar-EG')}
@@ -246,7 +248,7 @@ export default function StatsCards({
               className="text-[10px] sm:text-xs font-bold text-indigo-700 dark:text-indigo-400 bg-indigo-50 dark:bg-indigo-950/60 border border-indigo-200 dark:border-indigo-800/60 px-2 py-0.5 rounded-full flex items-center gap-1 hover:bg-indigo-100 transition active:scale-95"
             >
               <Target className="w-3 h-3 shrink-0" />
-              <span>الهدف</span>
+              <span>{kpi.goalTitle || 'الهدف'}</span>
               <Edit2 className="w-2 h-2 mr-0.5" />
             </button>
             

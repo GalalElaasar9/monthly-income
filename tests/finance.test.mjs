@@ -118,6 +118,7 @@ test('All USER_PROFILES, DEFAULT_WALLETS, CURRENCIES, and Design System tokens a
     assert.ok(prof, `Missing profile: ${key}`);
     assert.ok(prof.label && prof.dashboardBadge && prof.heroSubtitle && prof.sourcesTitle && prof.sourcesSubtitle);
     assert.ok(prof.clientsLabel && prof.clientSingular && prof.groupLabel);
+    assert.ok(prof.kpi && prof.kpi.netTitle && prof.kpi.expensesTitle && prof.kpi.tableTitle, `Missing KPI labels: ${key}`);
     assert.equal(typeof prof.enableClients, 'boolean');
     assert.ok(Array.isArray(prof.defaultJobs) && prof.defaultJobs.length >= 3);
     assert.ok(Array.isArray(prof.groupPresets) && prof.groupPresets.length >= 2);
@@ -127,6 +128,8 @@ test('All USER_PROFILES, DEFAULT_WALLETS, CURRENCIES, and Design System tokens a
   assert.equal(USER_PROFILES.freelancer.enableClients, true);
   assert.equal(USER_PROFILES.business.enableClients, true);
   assert.equal(USER_PROFILES.teacher.enableClients, true);
+  assert.ok(!USER_PROFILES.business.defaultJobs.some((j) => j.category === 'center' || j.title.includes('طلبة')));
+  assert.ok(!USER_PROFILES.employee.defaultJobs.some((j) => j.category === 'center' || j.type === 'students'));
   assert.ok(DEFAULT_WALLETS.length >= 3);
   assert.ok(CURRENCIES.some((c) => c.code === 'EGP'));
 

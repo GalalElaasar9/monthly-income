@@ -1,4 +1,5 @@
 import React, { useState, useEffect } from 'react';
+import { createPortal } from 'react-dom';
 
 export default function ModalWrapper({
   isOpen,
@@ -61,9 +62,12 @@ export default function ModalWrapper({
 
   if (!mounted) return null;
 
-  return (
+  const modalContent = (
     <div
-      className={`fixed inset-0 ${zIndex} flex items-end sm:items-center justify-center p-0 sm:p-4 transition-all duration-300 ease-out ${
+      role="dialog"
+      aria-modal="true"
+      data-scroll-allow="true"
+      className={`fixed inset-0 ${zIndex} flex items-end sm:items-center justify-center p-0 sm:p-4 transition-all duration-300 ease-out touch-none ${
         active
           ? 'bg-slate-900/65 backdrop-blur-sm opacity-100'
           : 'bg-slate-900/0 backdrop-blur-none opacity-0 pointer-events-none'
@@ -75,7 +79,7 @@ export default function ModalWrapper({
       }}
     >
       <div
-        className={`bg-white dark:bg-slate-900 rounded-t-[28px] sm:rounded-3xl rounded-b-none sm:rounded-b-3xl ${maxWidth} w-full border-t border-x sm:border border-slate-200/90 dark:border-slate-800 shadow-2xl overflow-hidden flex flex-col max-h-[88vh] sm:max-h-[90vh] pb-3 sm:pb-0 transition-all duration-300 ease-out transform ${
+        className={`bg-white dark:bg-slate-900 rounded-t-[28px] sm:rounded-3xl rounded-b-none sm:rounded-b-3xl ${maxWidth} w-full border-t border-x sm:border border-slate-200/90 dark:border-slate-800 shadow-2xl overflow-hidden flex flex-col max-h-[88vh] sm:max-h-[90vh] pb-3 sm:pb-0 transition-all duration-300 ease-out transform overscroll-contain ${
           active
             ? 'opacity-100 scale-100 translate-y-0'
             : 'opacity-0 sm:scale-95 translate-y-full sm:translate-y-4 pointer-events-none'
@@ -92,10 +96,13 @@ export default function ModalWrapper({
         </div>
 
         {/* Modal / Bottom Sheet Content Container */}
-        <div className={`flex flex-col flex-1 overflow-hidden ${className}`}>
+        <div className={`flex flex-col flex-1 overflow-y-auto overscroll-contain ${className}`}>
           {children}
         </div>
       </div>
     </div>
   );
+
+  if (typeof document === 'undefined') return modalContent;
+  return createPortal(modalContent, document.body);
 }

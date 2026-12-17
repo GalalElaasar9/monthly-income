@@ -128,7 +128,7 @@ export default function IncomeModal({
 
     if (job.type === 'students') {
       setSelectedStudentId('');
-      setTitle('اشتراك طالب');
+      setTitle(`اشتراك ${profileConfig?.clientSingular || 'عميل'}`);
       setAmount('');
       setClient('');
     } else if (job.id === 'job-center') {
@@ -138,13 +138,13 @@ export default function IncomeModal({
       if (client === 'وظيفة الشركة') setClient('');
     } else if (job.id === 'job-private') {
       setSelectedStudentId('');
-      setTitle(`مشروع فريلانس - ${currentMonthName}`);
+      setTitle(`${job.title} - ${currentMonthName}`);
       if (amount === '15000' || amount === '2000') setAmount('');
       if (client === 'وظيفة الشركة' || client.includes('سنتر')) setClient('');
     } else if (job.id === 'job-company') {
       setSelectedStudentId('');
       setTitle(`${job.title} - ${currentMonthName}`);
-      if (!amount || amount === '0') setAmount(String(job.defaultAmount || 15000));
+      if (!amount || amount === '0') setAmount(String(job.defaultAmount || ''));
       if (!client) setClient(job.title);
     } else {
       setSelectedStudentId('');
@@ -344,17 +344,17 @@ export default function IncomeModal({
                 <div className="flex items-center gap-1">
                   <button
                     type="button"
-                    onClick={() => setTitle(`مشروع فريلانس - ${currentMonthName}`)}
+                    onClick={() => setTitle(`${currentJob.title} - ${currentMonthName}`)}
                     className="text-[10px] px-1.5 py-0.5 rounded bg-amber-50 dark:bg-amber-950/40 text-amber-600 dark:text-amber-300 hover:bg-amber-100 font-medium transition"
                   >
-                    + مشروع فريلانس
+                    + {currentJob.title}
                   </button>
                   <button
                     type="button"
-                    onClick={() => setTitle(`استشارة وشغل خاص - ${currentMonthName}`)}
+                    onClick={() => setTitle(`عقد أو خدمة خاصة - ${currentMonthName}`)}
                     className="text-[10px] px-1.5 py-0.5 rounded bg-amber-50 dark:bg-amber-950/40 text-amber-600 dark:text-amber-300 hover:bg-amber-100 font-medium transition"
                   >
-                    + استشارة خاصة
+                    + عقد / خدمة
                   </button>
                 </div>
               )}

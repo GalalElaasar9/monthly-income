@@ -8,9 +8,12 @@ export default function JobModal({
   onClose,
   onSaveJob,
   editingJob,
+  profileConfig,
   currency,
   showToast
 }) {
+  const kpi = profileConfig?.kpi || {};
+  const isBusinessOrFreelance = profileConfig?.id === 'business' || profileConfig?.id === 'freelancer';
   const [title, setTitle] = useState('');
   const [type, setType] = useState('fixed'); // fixed, variable, students
   const [defaultAmount, setDefaultAmount] = useState('');
@@ -90,10 +93,10 @@ export default function JobModal({
           </div>
           <div>
             <h3 className="text-base font-bold text-slate-900 dark:text-white">
-              {editingJob ? 'تعديل جهة / نوع العمل' : 'إضافة نوع شغل جديد'}
+              {editingJob ? 'تعديل مصدر الدخل' : (isBusinessOrFreelance ? 'إضافة قناة إيراد جديدة' : 'إضافة مصدر دخل جديد')}
             </h3>
             <p className="text-xs text-slate-500 dark:text-slate-400">
-              إضافة مصدر دخل جديد (مثل سنتر، شركة ثانية، تدريس)
+              {kpi.jobModalSubtitle || 'إضافة مصدر دخل جديد حسب مجال عملك'}
             </p>
           </div>
         </div>
@@ -110,12 +113,12 @@ export default function JobModal({
       <form onSubmit={handleSubmit} className="space-y-3.5">
         <div>
           <label className="block text-xs font-semibold text-slate-700 dark:text-slate-300 mb-1">
-            اسم العمل / الجهة <span className="text-rose-500">*</span>
+            {isBusinessOrFreelance ? 'اسم القناة / المشروع' : 'اسم العمل / الجهة'} <span className="text-rose-500">*</span>
           </label>
           <input
             type="text"
             required
-            placeholder="مثال: سنتر الأمل، شركة التقنية، دروس أونلاين..."
+            placeholder={kpi.jobTitlePlaceholder || 'مثال: شركة التقنية، متجر إلكتروني، مشروع جانبي...'}
             value={title}
             onChange={(e) => setTitle(e.target.value)}
             className="w-full px-3.5 py-2.5 rounded-xl bg-slate-50 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 text-xs text-slate-900 dark:text-white outline-none focus:ring-2 focus:ring-emerald-500 transition"
@@ -133,9 +136,13 @@ export default function JobModal({
               onChange={(e) => setType(e.target.value)}
               className="w-full px-3 py-2.5 rounded-xl bg-slate-50 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 text-xs text-slate-900 dark:text-white outline-none focus:ring-2 focus:ring-emerald-500 transition"
             >
-              <option value="fixed">راتب أو دخل ثابت شهرياً</option>
-              <option value="students">اشتراكات طلبة (تجميعي)</option>
-              <option value="variable">متغير / حسب المشاريع</option>
+              <option value="fixed">دخل ثابت شهرياً</option>
+              {(profileConfig?.enableClients || type === 'students') && (
+                <option value="students">
+                  {profileConfig?.id === 'teacher' ? 'اشتراكات طلبة (تجميعي)' : `${profileConfig?.clientsLabel || 'اشتراكات العملاء'} (تجميعي)`}
+                </option>
+              )}
+              <option value="variable">متغير / مبيعات ومشاريع</option>
             </select>
           </div>
 
@@ -161,7 +168,7 @@ export default function JobModal({
           </label>
           <input
             type="text"
-            placeholder="مثال: دوام جزئي مسائي يومين في الأسبوع"
+            placeholder={kpi.jobDescPlaceholder || 'وصف مختصر لطبيعة هذا الدخل'}
             value={description}
             onChange={(e) => setDescription(e.target.value)}
             className="w-full px-3.5 py-2.5 rounded-xl bg-slate-50 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 text-xs text-slate-900 dark:text-white outline-none focus:ring-2 focus:ring-emerald-500 transition"
