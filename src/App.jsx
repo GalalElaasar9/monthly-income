@@ -490,11 +490,16 @@ export default function App() {
     }
   });
 
+  const mainScrollRef = useRef(null);
+
   const handleSwitchTab = (tab) => {
     setActiveTab(tab);
     try {
       localStorage.setItem('monthly_income_active_tab', tab);
     } catch {}
+    if (mainScrollRef.current) {
+      mainScrollRef.current.scrollTo({ top: 0, behavior: 'auto' });
+    }
   };
 
   // Modals visibility
@@ -585,6 +590,8 @@ export default function App() {
 
     const lockedScrollY = window.scrollY;
     const lockedScrollX = window.scrollX;
+    const mainEl = mainScrollRef.current;
+    const lockedMainTop = mainEl ? mainEl.scrollTop : 0;
 
     const findScrollableInOverlay = (target) => {
       let el = target instanceof Element ? target : null;
@@ -619,6 +626,12 @@ export default function App() {
       }
     };
 
+    const handleMainScroll = () => {
+      if (mainEl && mainEl.scrollTop !== lockedMainTop) {
+        mainEl.scrollTop = lockedMainTop;
+      }
+    };
+
     const handleKeyDownScroll = (e) => {
       const scrollKeys = ['ArrowUp', 'ArrowDown', 'PageUp', 'PageDown', 'Home', 'End', ' '];
       if (!scrollKeys.includes(e.key)) return;
@@ -632,12 +645,14 @@ export default function App() {
     window.addEventListener('wheel', handleWheel, { passive: false });
     window.addEventListener('touchmove', handleTouchMove, { passive: false });
     window.addEventListener('scroll', handleWindowScroll, { passive: true });
+    if (mainEl) mainEl.addEventListener('scroll', handleMainScroll, { passive: true });
     window.addEventListener('keydown', handleKeyDownScroll);
 
     return () => {
       window.removeEventListener('wheel', handleWheel);
       window.removeEventListener('touchmove', handleTouchMove);
       window.removeEventListener('scroll', handleWindowScroll);
+      if (mainEl) mainEl.removeEventListener('scroll', handleMainScroll);
       window.removeEventListener('keydown', handleKeyDownScroll);
     };
   }, [isAnyModalOpen]);
@@ -2052,7 +2067,7 @@ export default function App() {
   }
 
   return (
-    <div className={`min-h-screen bg-slate-50 dark:bg-slate-950 fintech-ambient text-slate-800 dark:text-slate-100 flex flex-col font-sans transition-colors duration-200 ${isPrivacyMode ? 'privacy-active' : ''}`}>
+    <div className={`min-h-screen lg:h-screen lg:overflow-hidden bg-slate-50 dark:bg-slate-950 fintech-ambient text-slate-800 dark:text-slate-100 flex flex-col font-sans transition-colors duration-200 ${isPrivacyMode ? 'privacy-active' : ''}`}>
       
       {/* Toast Notification Container */}
       <Toast toast={toast} onClose={() => setToast(null)} />
@@ -2106,8 +2121,8 @@ export default function App() {
         canInstallPrompt={!!deferredPrompt}
       />
 
-      {/* Responsive App Shell (Desktop Sticky Sidebar + Mobile Slide-Out Drawer + Main Workspace) */}
-      <div className="flex-1 flex max-w-[1680px] w-full mx-auto">
+      {/* Responsive App Shell (Fixed Left Sidebar + Independent Scrolling Main Content) */}
+      <div className="flex-1 flex max-w-[1680px] w-full mx-auto lg:min-h-0 lg:overflow-hidden">
         <Sidebar
           activeTab={activeTab}
           onSwitchTab={handleSwitchTab}
@@ -2139,8 +2154,8 @@ export default function App() {
           cloudUser={cloudUser}
         />
 
-      {/* Main Content */}
-      <main className="flex-1 min-w-0 px-3 sm:px-6 lg:px-8 xl:px-10 py-5 sm:py-8 pb-24 lg:pb-10 animate-fade-in">
+      {/* Independent Scrollable Main Content */}
+      <main ref={mainScrollRef} className="flex-1 min-w-0 lg:order-1 lg:h-full lg:overflow-y-auto px-3 sm:px-6 lg:px-8 xl:px-10 py-5 sm:py-8 pb-24 lg:pb-10 animate-fade-in">
         
         {/* Mobile/Tablet Compact Navigation Strip (Desktop uses Sidebar) */}
         <div className="lg:hidden mb-6 overflow-x-auto pb-1">
@@ -2435,6 +2450,17 @@ export default function App() {
         )}
         </div>
 
+      {/* Footer inside scrollable content so Navbar and Left Sidebar stay cleanly fixed */}
+      <footer className="mt-10 border-t border-slate-200 dark:border-slate-800/80 pt-6 pb-2 text-center text-xs text-slate-500 space-y-1.5">
+        <p>تطبيق رصيدي للإدارة المالية الشاملة — الدخل، المحافظ، الميزانيات، الأهداف، والعملاء</p>
+        <p className="text-[11px] text-slate-400 dark:text-slate-500">
+          تم التطوير بواسطة{' '}
+          <span className="font-bold text-emerald-600 dark:text-emerald-400" dir="ltr">
+            Eng/Galal Elaasar
+          </span>
+        </p>
+      </footer>
+
       </main>
       </div>
 
@@ -2702,17 +2728,6 @@ export default function App() {
         onTriggerInstall={handleTriggerInstall}
         isInstalled={isAppInstalled}
       />
-
-      {/* Footer */}
-      <footer className="border-t border-slate-200 dark:border-slate-800/80 bg-white dark:bg-slate-900/50 py-6 pb-24 lg:pb-6 px-4 text-center text-xs text-slate-500 space-y-1.5">
-        <p>تطبيق رصيدي للإدارة المالية الشاملة — الدخل، المحافظ، الميزانيات، الأهداف، والعملاء</p>
-        <p className="text-[11px] text-slate-400 dark:text-slate-500">
-          تم التطوير بواسطة{' '}
-          <span className="font-bold text-emerald-600 dark:text-emerald-400" dir="ltr">
-            Eng/Galal Elaasar
-          </span>
-        </p>
-      </footer>
 
     </div>
   );

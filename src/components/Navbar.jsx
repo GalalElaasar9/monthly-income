@@ -192,33 +192,32 @@ export default function Navbar({
   );
 
   return (
-    <header className="sticky top-0 z-30 bg-white/95 dark:bg-slate-900/95 backdrop-blur-xl border-b border-slate-200/80 dark:border-slate-800/80 transition-colors duration-300">
-      <div className="max-w-[1680px] w-full mx-auto px-3 sm:px-6 lg:px-0 relative">
+    <header className="sticky top-0 z-30 shrink-0 bg-white/95 dark:bg-slate-900/95 backdrop-blur-xl border-b border-slate-200/80 dark:border-slate-800/80 transition-colors duration-300">
+      <div className="max-w-[1680px] w-full mx-auto px-3 sm:px-6 lg:px-8 xl:px-10 relative">
         <div className="flex items-center justify-between h-16 sm:h-[72px] gap-2 sm:gap-3">
           
-          {/* Brand Column (Matches Desktop Sidebar Width on lg+ for unified app shell) */}
-          <div className="flex items-center gap-2.5 sm:gap-3 shrink-0 lg:w-64 xl:w-72 lg:px-5 lg:h-full lg:border-l lg:border-slate-200/80 dark:lg:border-slate-800/80">
+          {/* Brand Column + Active Section Title (Right side in RTL above main content) */}
+          <div className="flex items-center gap-2.5 sm:gap-3 shrink-0 min-w-0">
             <div className="w-9 h-9 sm:w-10 sm:h-10 rounded-xl bg-gradient-to-tr from-emerald-600 via-emerald-500 to-teal-400 flex items-center justify-center text-white shadow-md shadow-emerald-500/20 shrink-0">
               <Wallet className="w-5 h-5" />
             </div>
             <div className="min-w-0">
-              <h1 className="text-base sm:text-lg font-black tracking-tight text-slate-900 dark:text-white leading-tight">
-                رصيدي
-              </h1>
+              <div className="flex items-center gap-2.5">
+                <h1 className="text-base sm:text-lg font-black tracking-tight text-slate-900 dark:text-white leading-tight">
+                  رصيدي
+                </h1>
+                <span className="hidden lg:inline-flex items-center text-[11px] font-bold px-2.5 py-0.5 rounded-full bg-slate-100 dark:bg-slate-800 text-slate-700 dark:text-slate-200 border border-slate-200/80 dark:border-slate-700/80 truncate">
+                  {currentTabTitle}
+                </span>
+              </div>
               <span className="hidden sm:block text-[10px] font-medium text-slate-400 truncate">
                 منصة الإدارة المالية الذكية
               </span>
             </div>
           </div>
 
-          {/* Workspace Header Bar (Aligned cleanly with Main Content on lg+) */}
-          <div className="flex items-center justify-end lg:justify-between flex-1 min-w-0 lg:px-8 xl:px-10 gap-3">
-            {/* Active Page Breadcrumb (Desktop lg+) */}
-            <div className="hidden lg:flex items-center gap-2.5 min-w-0">
-              <span className="text-sm font-black text-slate-900 dark:text-white truncate">
-                {currentTabTitle}
-              </span>
-            </div>
+          {/* Actions Area (Left side in RTL) */}
+          <div className="flex items-center justify-end shrink-0 gap-3">
 
           {/* Desktop & Tablet Actions (Hidden on Mobile < sm) */}
           <div className="hidden sm:flex items-center gap-1.5 md:gap-2 shrink-0">

@@ -285,14 +285,14 @@ export default function Sidebar({
 
   return (
     <>
-      {/* Desktop Sticky Sidebar (Flush under 72px Navbar with matching glass surface) */}
-      <aside className="hidden lg:flex lg:flex-col lg:w-64 xl:w-72 shrink-0 border-l border-slate-200/80 dark:border-slate-800/80 bg-white/95 dark:bg-slate-900/95 backdrop-blur-xl sticky top-16 sm:top-[72px] h-[calc(100vh-4rem)] sm:h-[calc(100vh-72px)] p-4 justify-between overflow-y-auto">
+      {/* Desktop Fixed Left Sidebar (Stationary inside split shell while only <main> scrolls) */}
+      <aside className="hidden lg:flex lg:flex-col lg:order-2 lg:w-64 xl:w-72 shrink-0 border-r border-slate-200/80 dark:border-slate-800/80 bg-white/95 dark:bg-slate-900/95 backdrop-blur-xl h-full p-4 justify-between overflow-y-auto overscroll-contain">
         {renderSidebarBody(false)}
       </aside>
 
-      {/* Mobile & Tablet Slide-Out Sidebar Drawer (Portal to document.body) */}
+      {/* Mobile & Tablet Left Slide-Out Sidebar Drawer (Portal to document.body) */}
       {isMobileOpen && typeof document !== 'undefined' && createPortal(
-        <div className="lg:hidden fixed inset-0 z-[95] flex" dir="rtl">
+        <div className="lg:hidden fixed inset-0 z-[95] flex justify-end" dir="rtl">
           {/* Dimmed Backdrop locking background interactions */}
           <div
             onClick={onCloseMobile}
@@ -300,13 +300,13 @@ export default function Sidebar({
             aria-hidden="true"
           />
 
-          {/* Slide-Out Drawer Panel */}
+          {/* Slide-Out Drawer Panel on Left */}
           <aside
             role="dialog"
             aria-modal="true"
             aria-label="القائمة الجانبية"
             onClick={(e) => e.stopPropagation()}
-            className="relative z-10 w-[85vw] max-w-[320px] h-full bg-white dark:bg-slate-900 border-l border-slate-200 dark:border-slate-800 shadow-2xl flex flex-col justify-between p-4 overflow-y-auto overscroll-contain animate-drawer-rtl"
+            className="fixed inset-y-0 left-0 z-10 w-[85vw] max-w-[320px] h-full bg-white dark:bg-slate-900 border-r border-slate-200 dark:border-slate-800 shadow-2xl flex flex-col justify-between p-4 overflow-y-auto overscroll-contain animate-drawer-ltr"
           >
             {renderSidebarBody(true)}
           </aside>
